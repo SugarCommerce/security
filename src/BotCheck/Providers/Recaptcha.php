@@ -45,7 +45,15 @@ use SugarCommerce\Security\Models\BotCheck\Verification;
  *
  * Google's published test keys (developers.google.com/recaptcha/docs/faq)
  * are v2 keys for which "all verification requests will pass"; their
- * answers are not held to anything. There are none for v3.
+ * answers are not held to anything -- they report the hostname
+ * `testkey.google.com`, which the FAQ does not say. There are none for v3.
+ *
+ * Siteverify judges the token before the secret: a made-up token is
+ * answered `invalid-input-response` whether the secret is right, wrong or
+ * missing, and `invalid-input-secret` -- "The secret parameter is invalid
+ * or malformed" -- comes only with a real token. So the key test cannot
+ * vouch for the secret (judges_secret_first()), and a wrong one shows
+ * when the first real visitor is checked.
  *
  * @since 1.1.0
  */
@@ -336,6 +344,19 @@ final readonly class Recaptcha implements Provider {
 		$answer = ( new Siteverify( self::ENDPOINT ) )->ask( $secret, $token, $ip, array(), $expect->timeout );
 
 		return $this->is_test_secret( $secret ) ? $answer : $expect->hold( $answer );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * No: a made-up token is answered `invalid-input-response` whatever
+	 * the secret.
+	 *
+	 * @return bool
+	 * @since 1.1.0
+	 */
+	public function judges_secret_first(): bool {
+		return false;
 	}
 
 	/**

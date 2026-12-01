@@ -207,6 +207,19 @@ final readonly class Turnstile implements Provider {
 	/**
 	 * {@inheritDoc}
 	 *
+	 * Yes: a wrong secret is answered `invalid-input-secret` ("Secret key
+	 * is invalid or expired", with an HTTP 400) whatever the token.
+	 *
+	 * @return bool
+	 * @since 1.1.0
+	 */
+	public function judges_secret_first(): bool {
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
 	 * @param string $key A site key.
 	 *
 	 * @return bool

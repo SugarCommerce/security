@@ -17,6 +17,7 @@ use SugarCommerce\Security\BotCheck\BotCheck;
 use SugarCommerce\Security\BotCheck\Expect;
 use SugarCommerce\Security\BotCheck\Provider;
 use SugarCommerce\Security\BotCheck\Siteverify;
+use SugarCommerce\Security\Models\BotCheck\Reason;
 use SugarCommerce\Security\Models\BotCheck\Verification;
 
 /**
@@ -39,7 +40,18 @@ use SugarCommerce\Security\Models\BotCheck\Verification;
  *
  * Its test keys (docs.hcaptcha.com, "Integration Testing: Test Keys")
  * "provide no anti-bot protection"; their answers are not held to
- * anything.
+ * anything -- the hostname they report is `dummy-key-pass`, which the
+ * docs do not say. Three test site keys share the one test secret, whose
+ * "keypair will never challenge and always produce the same response
+ * token". A test site key saved with any other secret can only ever be
+ * refused ("You have used a testing sitekey but have not used its
+ * matching secret"), so it is reported as the keys being wrong
+ * (Reason::MismatchedKeys) without asking: every visitor would otherwise
+ * be turned away as though their token were at fault.
+ *
+ * Its siteverify judges the token before the secret: a made-up token is
+ * answered `invalid-input-response` with a wrong secret too, so the key
+ * test cannot vouch for the secret (judges_secret_first()).
  *
  * @since 1.1.0
  */
@@ -80,6 +92,19 @@ final readonly class Hcaptcha implements Provider {
 	 * @since 1.1.0
 	 */
 	public const string TEST_SITE_KEY = '10000000-ffff-ffff-ffff-000000000001';
+
+	/**
+	 * Every test site key hCaptcha publishes: the publisher's, and the
+	 * Enterprise "safe end user" and "bot detected" ones.
+	 *
+	 * @var string[]
+	 * @since 1.1.0
+	 */
+	public const array TEST_SITE_KEYS = array(
+		self::TEST_SITE_KEY,
+		'20000000-ffff-ffff-ffff-000000000002',
+		'30000000-ffff-ffff-ffff-000000000003',
+	);
 
 	/**
 	 * hCaptcha's test secret, for every test site key.
@@ -231,6 +256,10 @@ final readonly class Hcaptcha implements Provider {
 	 * @since 1.1.0
 	 */
 	public function verify( #[SensitiveParameter] string $secret, #[SensitiveParameter] string $token, string $ip, Expect $expect ): Verification {
+		if ( '' !== $secret && self::is_test_site_key( $expect->site_key ) && ! $this->is_test_secret( $secret ) ) {
+			return Verification::unanswered( Reason::MismatchedKeys );
+		}
+
 		$answer = ( new Siteverify( self::ENDPOINT ) )->ask( $secret, $token, $ip, array( 'sitekey' => $expect->site_key ), $expect->timeout );
 
 		if ( $this->is_test_secret( $secret ) ) {
@@ -238,6 +267,31 @@ final readonly class Hcaptcha implements Provider {
 		}
 
 		return $expect->hold( $answer, self::NOT_PROVIDED !== $answer->hostname );
+	}
+
+	/**
+	 * Whether a site key is one of hCaptcha's test keys.
+	 *
+	 * @param string $key A site key.
+	 *
+	 * @return bool
+	 * @since 1.1.0
+	 */
+	public static function is_test_site_key( string $key ): bool {
+		return in_array( strtolower( trim( $key ) ), self::TEST_SITE_KEYS, true );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * No: a made-up token is answered `invalid-input-response` whatever
+	 * the secret.
+	 *
+	 * @return bool
+	 * @since 1.1.0
+	 */
+	public function judges_secret_first(): bool {
+		return false;
 	}
 
 	/**

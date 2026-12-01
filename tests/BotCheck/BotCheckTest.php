@@ -302,9 +302,11 @@ final class BotCheckTest extends TestCase {
 
 		$check = $this->check( $provider );
 
+		// Only Cloudflare judges the secret before the token, so only its
+		// answer about a made-up token vouches for the secret.
 		$this->assertSame( array(
 			'success' => true,
-			'message' => $check->message( 'test_accepted' ),
+			'message' => $check->message( 'turnstile' === $provider ? 'test_accepted' : 'test_answered' ),
 		), $check->key_test()->run() );
 		$this->assertSame( self::KEYS[ $provider ][2], $GLOBALS['ts_requests'][0][0] );
 		$this->assertSame( 'demo-key-test', $GLOBALS['ts_requests'][0][1]['body']['response'] );
@@ -315,6 +317,47 @@ final class BotCheckTest extends TestCase {
 		$this->assertSame( array(
 			'success' => false,
 			'message' => $check->message( 'test_unreachable' ),
+		), $check->key_test()->run() );
+	}
+
+	/**
+	 * Google and hCaptcha answer a made-up token `invalid-input-response`
+	 * whether the secret is right, wrong or missing; Cloudflare answers
+	 * `invalid-input-secret` (with a 400) for a wrong one. So only
+	 * Cloudflare's answer takes down a "secret refused" problem that a
+	 * real visitor's check found.
+	 */
+	#[DataProvider( 'providers' )]
+	public function test_the_key_test_vouches_for_the_secret_only_where_the_service_can_tell( string $provider ): void {
+		$check  = $this->check( $provider );
+		$secret = self::KEYS[ $provider ][1];
+
+		$check->record()->problem( 'misconfigured', 'signup', array( 'invalid-input-secret' ), $secret );
+
+		$GLOBALS['ts_responses'][] = ts_answer( array(
+			'success' => false,
+			'error-codes' => array( 'invalid-input-response' ),
+		) );
+
+		$result = $check->key_test()->run();
+
+		$this->assertTrue( $result['success'] );
+		$this->assertSame( 'turnstile' !== $provider, $check->record()->secret_refused( $secret ), $provider );
+		$this->assertSame( 'turnstile' === $provider, Providers::get( $provider )->judges_secret_first() );
+	}
+
+	public function test_a_secret_cloudflare_answers_400_for_is_misconfigured(): void {
+		$GLOBALS['ts_responses'][] = ts_answer( array(
+			'success' => false,
+			'error-codes' => array( 'invalid-input-secret' ),
+			'messages' => array(),
+		), 400 );
+
+		$check = $this->check( 'turnstile' );
+
+		$this->assertSame( array(
+			'success' => false,
+			'message' => $check->message( 'test_refused' ),
 		), $check->key_test()->run() );
 	}
 
@@ -338,6 +381,18 @@ final class BotCheckTest extends TestCase {
 			'message' => $check->message( 'test_mismatch' ),
 		), $result );
 		$this->assertStringContainsString( 'hCaptcha dashboard', $result['message'] );
+
+		// One of hCaptcha's test site keys with a real secret: the pair is
+		// wrong, and nothing needs asking to know it.
+		ts_reset();
+
+		$check = $this->check( 'hcaptcha', array( 'site_key' => Hcaptcha::TEST_SITE_KEY ) );
+
+		$this->assertSame( array(
+			'success' => false,
+			'message' => $check->message( 'test_mismatch' ),
+		), $check->key_test()->run() );
+		$this->assertSame( array(), $GLOBALS['ts_requests'] );
 	}
 
 	public function test_every_message_has_words_for_every_service_and_none_is_about_a_shop(): void {

@@ -13,17 +13,24 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\BotCheck;
 
 use SugarCommerce\Security\Models\BotCheck\ErrorCode;
+use SugarCommerce\Security\Models\BotCheck\Reason;
 
 /**
  * Checks the saved keys as far as they can be checked from the server.
  *
  * Only a browser can make a real token, so a whole check cannot be run
- * from here. What can be learnt is whether the service accepts the secret
- * key: its siteverify is asked about a token that is deliberately not
- * one, and its answer is about the token (`invalid-input-response`) when
- * the secret is good and about the secret (`invalid-input-secret`) when it
- * is not. hCaptcha is sent the site key too, and may say the two are not
- * a pair (`sitekey-secret-mismatch`).
+ * from here. What can be learnt depends on the service. Its siteverify is
+ * asked about a token that is deliberately not one. Cloudflare looks at
+ * the secret first, so its answer is about the token
+ * (`invalid-input-response`) when the secret is good and about the secret
+ * (`invalid-input-secret`) when it is not. Google and hCaptcha look at the
+ * token first and answer `invalid-input-response` whatever the secret --
+ * wrong, malformed or missing -- so for them an answer about the token
+ * says only that the service was reached, and the owner is told so
+ * (`test_answered`) rather than that the secret is accepted
+ * (Provider::judges_secret_first()). hCaptcha is sent the site key too,
+ * and may say the two are not a pair (`sitekey-secret-mismatch`); one of
+ * its test site keys with a real secret is caught without asking.
  *
  * Otherwise the site key's shape is looked at and the owner is told to
  * try a protected form, which is the only real test. A reCAPTCHA key made
@@ -72,6 +79,10 @@ readonly class KeyTest {
 			new Expect( array(), '', null, $site, (int) $this->check->option( 'timeout' ) )
 		);
 
+		if ( Reason::MismatchedKeys === $answer->reason ) {
+			return self::say( false, $this->check->message( 'test_mismatch' ) );
+		}
+
 		if ( $answer->misconfigured() ) {
 			$this->check->record()->problem( 'misconfigured', 'test', $answer->summary(), $secret );
 
@@ -86,13 +97,21 @@ readonly class KeyTest {
 			return self::say( false, $this->check->message( 'test_mismatch' ) );
 		}
 
-		// An answer about the token, which is what was hoped for: the
-		// secret is one the service knows.
-		$this->check->record()->answered();
-
 		if ( $provider->is_test_secret( $secret ) ) {
+			$this->check->record()->answered();
+
 			return self::say( true, $this->check->message( 'test_test_keys' ) );
 		}
+
+		// An answer about the token from a service that would have said
+		// so had the secret been wrong. From one that would not, it says
+		// nothing of the secret, and does not take down a notice that a
+		// real visitor's check found the secret refused.
+		if ( ! $provider->judges_secret_first() ) {
+			return self::say( true, $this->check->message( 'test_answered' ) );
+		}
+
+		$this->check->record()->answered();
 
 		return self::say( true, $this->check->message( 'test_accepted' ) );
 	}

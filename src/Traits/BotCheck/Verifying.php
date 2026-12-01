@@ -134,7 +134,8 @@ trait Verifying {
 		 *                                     refused: `unreachable`, `http_error`,
 		 *                                     `unreadable`, `wrong_hostname`,
 		 *                                     `wrong_action`, `expired`,
-		 *                                     `low_score`, `token_too_long`.
+		 *                                     `low_score`, `token_too_long`,
+		 *                                     `mismatched_keys`.
 		 * @param array<string, mixed> $who    Who sent it.
 		 * @param bool                 $passed Whether they were let through
 		 *                                     all the same, by the fail-open

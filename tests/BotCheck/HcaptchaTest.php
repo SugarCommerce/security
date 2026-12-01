@@ -150,6 +150,57 @@ final class HcaptchaTest extends TestCase {
 		$this->assertFalse( $dummy->misconfigured() );
 	}
 
+	/**
+	 * hCaptcha's docs name `not-using-dummy-passcode`; its siteverify
+	 * answers `not-using-dummy-secret`. Either is a test token sent to a
+	 * site with real keys -- a visitor can send one -- so neither is the
+	 * site's fault.
+	 */
+	public function test_both_spellings_of_a_test_token_with_a_real_secret_are_the_tokens_fault(): void {
+		foreach ( array( 'not-using-dummy-passcode', 'not-using-dummy-secret' ) as $code ) {
+			$GLOBALS['ts_responses'][] = ts_answer( array(
+				'success' => false,
+				'hostname' => 'dummy-key-pass',
+				'error-codes' => array( $code ),
+			) );
+
+			$answer = $this->verify( '10000000-aaaa-bbbb-cccc-000000000001' );
+
+			$this->assertNotSame( ErrorCode::Unknown, $answer->errors()[0], $code );
+			$this->assertSame( Reason::Rejected, $answer->reason, $code );
+			$this->assertFalse( $answer->misconfigured() || $answer->stale() || $answer->unavailable(), $code );
+		}
+
+		$this->assertSame( ErrorCode::NotUsingDummySecret, ErrorCode::from_code( 'not-using-dummy-secret' ) );
+	}
+
+	/**
+	 * A test site key saved with a real secret can only ever be refused
+	 * ("You have used a testing sitekey but have not used its matching
+	 * secret"): the site's keys, reported as such, and nothing is asked.
+	 * Every one of hCaptcha's three test site keys counts; with the test
+	 * secret, the test site keys are asked about as usual.
+	 */
+	public function test_a_test_site_key_with_a_real_secret_is_the_sites_keys(): void {
+		foreach ( Hcaptcha::TEST_SITE_KEYS as $site ) {
+			$answer = ( new Hcaptcha() )->verify( self::SECRET, 'tok', '', new Expect( array( self::HOST ), '', null, $site ) );
+
+			$this->assertSame( Reason::MismatchedKeys, $answer->reason, $site );
+			$this->assertTrue( $answer->misconfigured(), $site );
+			$this->assertTrue( Hcaptcha::is_test_site_key( $site ) );
+		}
+
+		$this->assertSame( array(), $GLOBALS['ts_requests'] );
+		$this->assertFalse( Hcaptcha::is_test_site_key( self::SITE ) );
+
+		$GLOBALS['ts_responses'][] = ts_answer( array(
+			'success' => true,
+			'hostname' => 'dummy-key-pass',
+		) );
+
+		$this->assertTrue( ( new Hcaptcha() )->verify( Hcaptcha::TEST_SECRET, '10000000-aaaa-bbbb-cccc-000000000001', '', new Expect( array( self::HOST ), '', null, Hcaptcha::TEST_SITE_KEY ) )->success );
+	}
+
 	public function test_no_answer_and_a_server_error_are_hcaptcha_unavailable_and_a_4xx_is_not(): void {
 		$GLOBALS['ts_responses'] = array(
 			new WP_Error( 'http_request_failed', 'Could not resolve host' ),

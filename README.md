@@ -244,7 +244,11 @@ and enforces none of them:
 
 An answer that leaves out something expected is refused like a wrong one. Each
 service's published test keys pass everybody; their answers are held to
-nothing, and `status()` says "On with test keys".
+nothing (they report `example.com`, `testkey.google.com` and `dummy-key-pass`
+as the hostname), and `status()` says "On with test keys". One of hCaptcha's
+test site keys saved with a real secret can only ever be refused, so it is
+reported as the keys being wrong (`mismatched_keys`, a misconfiguration)
+without asking.
 
 Everything else is the same whichever is chosen. A token is asked about once a
 request. `fail_open` decides what an outage or a refused secret does (closed by
@@ -252,8 +256,12 @@ default); a 4xx from the service, or a wrong hostname, action or score, is a
 refusal and never let through by it. Either way the owner is told by an admin
 notice and Site Health, under the service's name. `status()` gives a settings
 card its word and tone, `key_test()->run()` backs a Test Keys button (siteverify
-is asked about a token that is not one: an answer about the token means the
-secret is good, and hCaptcha also says when the two keys are not a pair),
+is asked about a token that is not one: from Cloudflare, which judges the
+secret first, an answer about the token means the secret is good; Google and
+hCaptcha judge the token first and answer `invalid-input-response` whatever the
+secret, so for them the owner is told the service answered and to try a real
+form -- `test_answered`, `Provider::judges_secret_first()` -- and hCaptcha also
+says when the two keys are not a pair),
 `clean_key()` is a key field's sanitize callback, and the privacy policy guide
 is offered the chosen service's paragraph -- or, with none chosen, one for each
 it may be (`providers` narrows the list). Hooks are `{id}_bot_check_*` and the

@@ -24,8 +24,8 @@ use SugarCommerce\Security\Models\Turnstile\Verification as TurnstileVerificatio
  *
  *  - **The token.** Made up, spent, too old, or -- reCAPTCHA v3 -- scored
  *    too low. stale() picks out what an honest form can produce.
- *  - **The configuration.** misconfigured(): no secret key, or one the
- *    service does not accept.
+ *  - **The configuration.** misconfigured(): no secret key, one the
+ *    service does not accept, or a test site key with a real secret.
  *  - **The service.** unavailable(): no answer, a server error, an answer
  *    that is not one.
  *
@@ -137,7 +137,7 @@ final readonly class Verification {
 	 * @since 1.1.0
 	 */
 	public function misconfigured(): bool {
-		if ( Reason::NoSecret === $this->reason ) {
+		if ( Reason::NoSecret === $this->reason || Reason::MismatchedKeys === $this->reason ) {
 			return true;
 		}
 

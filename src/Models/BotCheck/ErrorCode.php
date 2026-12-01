@@ -27,11 +27,14 @@ namespace SugarCommerce\Security\Models\BotCheck;
  *   until somebody fixes it; {@see self::misconfigured()} picks them out.
  * - **The service.** An internal error, which may be retried.
  *
- * Two of hCaptcha's are about keys and are still not counted as the site's
- * fault: `sitekey-secret-mismatch` and `not-using-dummy-passcode` can be
- * brought about by a token made on another site key, which a visitor
- * chooses, and a site that fails open would then let them through. The key
- * test reads the first of them for what it is.
+ * Three of hCaptcha's are about keys and are still not counted as the
+ * site's fault: `sitekey-secret-mismatch`, and `not-using-dummy-passcode`
+ * (`not-using-dummy-secret` as the service spells it), can be brought
+ * about by a token made on another site key -- hCaptcha's public test
+ * token, say -- which a visitor chooses, and a site that fails open would
+ * then let them through. The key test reads the first for what it is, and
+ * a site whose own site key is a test key is caught before the service is
+ * asked (Reason::MismatchedKeys).
  *
  * A code added later is {@see self::Unknown}, never an exception.
  *
@@ -65,9 +68,18 @@ enum ErrorCode: string {
 	case SitekeySecretMismatch = 'sitekey-secret-mismatch';
 
 	/**
-	 * A test site key's token, asked about with a real secret. hCaptcha's.
+	 * A test site key's token, asked about with a real secret. hCaptcha's,
+	 * as its docs name it ("You have used a testing sitekey but have not
+	 * used its matching secret").
 	 */
 	case NotUsingDummyPasscode = 'not-using-dummy-passcode';
+
+	/**
+	 * The same, as hCaptcha's siteverify actually spells it: asked about
+	 * its test token with any other secret, it answers this, which its
+	 * error table does not list (seen December 2026).
+	 */
+	case NotUsingDummySecret = 'not-using-dummy-secret';
 
 	/**
 	 * No token was sent.

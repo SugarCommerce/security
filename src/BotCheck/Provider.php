@@ -130,6 +130,20 @@ interface Provider {
 	public function verify( #[SensitiveParameter] string $secret, #[SensitiveParameter] string $token, string $ip, Expect $expect ): Verification;
 
 	/**
+	 * Whether its siteverify judges the secret before the token.
+	 *
+	 * The key test asks about a token that is deliberately not one. Only a
+	 * service that looks at the secret first then says which is wrong:
+	 * Cloudflare answers `invalid-input-secret` for a wrong secret, while
+	 * Google and hCaptcha answer `invalid-input-response` either way, and
+	 * so cannot be said to accept the secret.
+	 *
+	 * @return bool
+	 * @since 1.1.0
+	 */
+	public function judges_secret_first(): bool;
+
+	/**
 	 * Whether a site key is shaped like one of its own.
 	 *
 	 * @param string $key A site key.

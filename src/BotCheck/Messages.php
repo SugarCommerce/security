@@ -123,6 +123,8 @@ final class Messages {
 			'test_test_keys'       => sprintf( __( 'These are %s’s test keys. They work, but they do not check anybody. Replace them before you rely on this.', 'sugarcommerce' ), $company ),
 			/* translators: %s: the company, such as "Cloudflare". */
 			'test_accepted'        => sprintf( __( '%s accepts your secret key. The site key can only be checked in a browser: open your site in a private window and try a protected form.', 'sugarcommerce' ), $company ),
+			/* translators: %s: the company, such as "Google". */
+			'test_answered'        => sprintf( __( '%s answered, but it checks the secret key only with a real visitor’s check, so it cannot be confirmed from here. Open your site in a private window and try a protected form.', 'sugarcommerce' ), $company ),
 
 			// The privacy policy guide. The paragraph itself is each
 			// provider's own.
@@ -181,6 +183,7 @@ final class Messages {
 			'test_unreachable',
 			'test_test_keys',
 			'test_accepted',
+			'test_answered',
 			'privacy_title',
 			'privacy_tutorial',
 			'privacy_suggested',

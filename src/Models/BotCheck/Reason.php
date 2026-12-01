@@ -16,8 +16,9 @@ namespace SugarCommerce\Security\Models\BotCheck;
  * Every refusal has exactly one, whichever service was asked.
  *
  * The same values as Turnstile's own {@see \SugarCommerce\Security\Models\Turnstile\Reason},
- * and two more: a reCAPTCHA v3 score under the site's threshold, and a
- * token whose service answered about another site key. The values are
+ * and three more: a reCAPTCHA v3 score under the site's threshold, a
+ * token whose service answered about another site key, and a test site
+ * key saved with a real secret. The values are
  * what is written to a log and what the `_failed` action passes when the
  * service gave no code, so they never change.
  *
@@ -87,4 +88,11 @@ enum Reason: string {
 	 * The service said yes, for a token made with another site key.
 	 */
 	case WrongSiteKey = 'wrong_site_key';
+
+	/**
+	 * The site key is one of the service's test keys and the secret is not
+	 * the test secret: every token its widget makes is refused, so nothing
+	 * was asked. The site's keys, not the visitor's token.
+	 */
+	case MismatchedKeys = 'mismatched_keys';
 }
