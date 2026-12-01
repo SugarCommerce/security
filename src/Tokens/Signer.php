@@ -134,8 +134,8 @@ final readonly class Signer {
 	) {
 		if ( strlen( $secret ) < self::MIN_SECRET_BYTES ) {
 			throw new \InvalidArgumentException(
-				'Signing secret must be at least ' . self::MIN_SECRET_BYTES . ' bytes. '
-				. 'Generate one with bin2hex( random_bytes( 32 ) ).'
+				esc_html( 'Signing secret must be at least ' . self::MIN_SECRET_BYTES . ' bytes. '
+				. 'Generate one with bin2hex( random_bytes( 32 ) ).' )
 			);
 		}
 
@@ -487,8 +487,8 @@ final readonly class Signer {
 
 		if ( strlen( $secret ) < self::MIN_SECRET_BYTES ) {
 			throw new \InvalidArgumentException(
-				'A derived signer\'s shared secret must be at least ' . self::MIN_SECRET_BYTES . ' bytes. '
-				. 'Generate one with bin2hex( random_bytes( 32 ) ).'
+				esc_html( 'A derived signer\'s shared secret must be at least ' . self::MIN_SECRET_BYTES . ' bytes. '
+				. 'Generate one with bin2hex( random_bytes( 32 ) ).' )
 			);
 		}
 
@@ -535,7 +535,7 @@ final readonly class Signer {
 
 			if ( ! is_string( $candidate ) || strlen( $candidate ) < self::MIN_SECRET_BYTES ) {
 				throw new \InvalidArgumentException(
-					'Retired signing secrets must be strings of at least ' . self::MIN_SECRET_BYTES . ' bytes.'
+					esc_html( 'Retired signing secrets must be strings of at least ' . self::MIN_SECRET_BYTES . ' bytes.' )
 				);
 			}
 
@@ -589,8 +589,8 @@ final readonly class Signer {
 
 			if ( ! is_string( $value ) && ! is_int( $value ) && ! is_bool( $value ) ) {
 				throw new \InvalidArgumentException(
-					'Token payload value for "' . $key . '" must be a string, int or bool. '
-					. 'Tokens travel in URLs — keep them small and flat.'
+					esc_html( 'Token payload value for "' . $key . '" must be a string, int or bool. '
+					. 'Tokens travel in URLs — keep them small and flat.' )
 				);
 			}
 		}

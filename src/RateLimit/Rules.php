@@ -182,7 +182,7 @@ final readonly class Rules {
 	 */
 	private static function checked( string $action, mixed $rule ): array {
 		if ( ! is_array( $rule ) || ! is_int( $rule[0] ?? null ) || ! is_int( $rule[1] ?? null ) || $rule[0] < 0 || $rule[1] < 1 ) {
-			throw new \InvalidArgumentException( 'Rate limit rule "' . $action . '" must be [ limit, seconds ]: a limit of 0 or more (0 is none) and at least 1 second.' );
+			throw new \InvalidArgumentException( esc_html( 'Rate limit rule "' . $action . '" must be [ limit, seconds ]: a limit of 0 or more (0 is none) and at least 1 second.' ) );
 		}
 
 		return array( $rule[0], $rule[1] );

@@ -201,7 +201,7 @@ final class Cipher {
 	 */
 	public function __construct( string $prefix, #[\SensitiveParameter] ?string $key = null, ?string $purpose = null ) {
 		if ( ! extension_loaded( 'openssl' ) || ! in_array( self::ALGORITHM, openssl_get_cipher_methods(), true ) ) {
-			throw new RuntimeException( 'Encryption needs the OpenSSL extension with ' . self::ALGORITHM . '.' );
+			throw new RuntimeException( esc_html( 'Encryption needs the OpenSSL extension with ' . self::ALGORITHM . '.' ) );
 		}
 
 		if ( null !== $purpose && '' === trim( $purpose ) ) {
@@ -228,7 +228,7 @@ final class Cipher {
 	 */
 	private static function checked( #[\SensitiveParameter] ?string $key ): ?string {
 		if ( null !== $key && '' !== $key && strlen( $key ) < self::MIN_KEY_BYTES ) {
-			throw new InvalidArgumentException( sprintf( 'An encryption key must be at least %d bytes: try base64_encode( random_bytes( 32 ) ).', self::MIN_KEY_BYTES ) );
+			throw new InvalidArgumentException( esc_html( sprintf( 'An encryption key must be at least %d bytes: try base64_encode( random_bytes( 32 ) ).', self::MIN_KEY_BYTES ) ) );
 		}
 
 		return $key;
