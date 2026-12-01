@@ -74,4 +74,75 @@ final class FormGuardTest extends TestCase {
 
 		$this->assertTrue( $guard->human( $guard->stamp() ) );
 	}
+
+	/**
+	 * A bound stamp is good only for what it was drawn for, and an unbound
+	 * one for nothing bound.
+	 */
+	public function test_a_bound_stamp_is_good_only_for_its_binding(): void {
+		$later = self::guard( self::NOW + 30 );
+		$stamp = self::guard()->stamp( 'basket-one' );
+
+		$this->assertTrue( $later->human( $stamp, 'basket-one' ) );
+		$this->assertFalse( $later->human( $stamp, 'basket-two' ) );
+		$this->assertFalse( $later->human( $stamp ) );
+		$this->assertFalse( $later->human( self::guard()->stamp(), 'basket-one' ) );
+		$this->assertTrue( $later->human( self::guard()->stamp() ) );
+	}
+
+	/**
+	 * What a stamp is bound to may be a credential: it is signed as a
+	 * digest, and the value itself never travels in the stamp.
+	 */
+	public function test_a_binding_is_not_carried_in_the_stamp(): void {
+		$stamp  = self::guard()->stamp( 'secret-basket-token' );
+		$claims = (string) base64_decode( strtr( explode( '.', $stamp )[0], '-_', '+/' ) );
+
+		$this->assertStringNotContainsString( 'secret-basket-token', $claims );
+		$this->assertStringContainsString( '"b":"', $claims );
+	}
+
+	/**
+	 * A minimum of a second means a second, not "into the next second":
+	 * drawn just before a second turns and sent just after, a tenth of a
+	 * second later, is too fast.
+	 */
+	public function test_the_minimum_is_kept_to_the_millisecond(): void {
+		$guard = new FormGuard( new Signer( self::SECRET ), 'quick', 1.0, 60 );
+
+		while ( fmod( microtime( true ), 1.0 ) < 0.9 ) {
+			usleep( 10_000 );
+		}
+
+		$stamp = $guard->stamp();
+
+		usleep( (int) ( ( 1.05 - fmod( microtime( true ), 1.0 ) ) * 1_000_000 ) );
+
+		$this->assertFalse( $guard->human( $stamp ), 'Sent a fraction of a second after it was drawn.' );
+
+		$half = new FormGuard( new Signer( self::SECRET ), 'quick', 0.04, 60 );
+		$this->assertTrue( $half->human( $stamp ), 'A fraction of a second is a minimum too.' );
+	}
+
+	/**
+	 * How long a stamp lasts is the guard's to say.
+	 */
+	public function test_the_lifetime_can_be_changed(): void {
+		$short = static fn ( int $now ): FormGuard => new FormGuard( new Signer( self::SECRET, timestamp: self::NOW ), 'quick', 1, 100, $now );
+		$stamp = $short( self::NOW )->stamp();
+
+		$this->assertTrue( $short( self::NOW + 99 )->human( $stamp ) );
+		$this->assertFalse( $short( self::NOW + 100 )->human( $stamp ) );
+	}
+
+	/**
+	 * A page drawn before stamps were kept to the millisecond is still
+	 * read: its moment is in seconds.
+	 */
+	public function test_a_stamp_in_seconds_is_still_read(): void {
+		$stamp = ( new Signer( self::SECRET, timestamp: self::NOW ) )->sign( 'form-guard.report', array( 't' => self::NOW ), FormGuard::MAX );
+
+		$this->assertTrue( self::guard( self::NOW + 30 )->human( $stamp ) );
+		$this->assertFalse( self::guard( self::NOW + 1 )->human( $stamp ) );
+	}
 }

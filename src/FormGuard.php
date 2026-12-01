@@ -30,6 +30,12 @@ use SugarCommerce\Security\Tokens\Signer;
  *   after the page loaded is a script, not somebody typing; one a day later
  *   is a replayed page. The stamp is signed, so it cannot be backdated, and
  *   namespaced per form, so a stamp from one form is no use on another.
+ *   It is kept to the millisecond, so a minimum of a second means one.
+ *
+ * A stamp can also be **bound** to something of the visitor's -- a basket,
+ * a session -- so one collected once is no use for every request: what is
+ * signed is a digest of the value, never the value, which may well be a
+ * credential that has no business travelling a second time.
  *
  * Neither is a rate limit, and neither stops a person. Put the form behind
  * one as well.
@@ -58,6 +64,16 @@ final readonly class FormGuard {
 	public const int MIN = 3;
 
 	/**
+	 * The claim the stamp's moment is kept in, in milliseconds.
+	 */
+	private const string MOMENT = 'ms';
+
+	/**
+	 * The claim a bound stamp keeps its binding's digest in.
+	 */
+	private const string BINDING = 'b';
+
+	/**
 	 * Seconds after which a drawn form is stale.
 	 */
 	public const int MAX = 86400;
@@ -69,14 +85,18 @@ final readonly class FormGuard {
 	 *                            needs no secret of your own.
 	 * @param string      $form   Which form: letters, digits, `-`, `_`, `.`.
 	 *                            A stamp drawn for one form fails on another.
-	 * @param int         $min    Seconds a person needs at least.
-	 * @param int         $max    Seconds after which the form is stale.
-	 * @param int|null    $now    Fixed clock, for tests. Null reads the clock.
+	 * @param int|float   $min    Seconds a person needs at least; a fraction
+	 *                            is kept to the millisecond. 0 checks only
+	 *                            that the stamp is ours and not stale.
+	 * @param int         $max    Seconds after which the form is stale, and
+	 *                            the stamp's lifetime.
+	 * @param int|null    $now    Fixed clock, for tests. Null reads the clock
+	 *                            (sugarcommerce/dates' Clock, when frozen).
 	 */
 	public function __construct(
 		private Signer $signer,
 		private string $form,
-		private int $min = self::MIN,
+		private int|float $min = self::MIN,
 		private int $max = self::MAX,
 		private ?int $now = null,
 	) {}
@@ -86,10 +106,20 @@ final readonly class FormGuard {
 	 *
 	 * @since 1.0.0
 	 *
+	 * @param string $bind What the stamp is for -- a basket's token, a
+	 *                     session -- or '' for anybody. human() is handed
+	 *                     the same, or it fails.
+	 *
 	 * @return string
 	 */
-	public function stamp(): string {
-		return $this->signer->sign( $this->ns(), array( 't' => $this->now() ), max( 1, $this->max ) );
+	public function stamp( string $bind = '' ): string {
+		$claims = array( self::MOMENT => $this->moment() );
+
+		if ( '' !== $bind ) {
+			$claims[ self::BINDING ] = $this->digest( $bind );
+		}
+
+		return $this->signer->sign( $this->ns(), $claims, max( 1, $this->max ) );
 	}
 
 	/**
@@ -99,18 +129,35 @@ final readonly class FormGuard {
 	 * @since 1.0.0
 	 *
 	 * @param string $stamp The submitted stamp.
+	 * @param string $bind  What it must have been drawn for, as given to
+	 *                      stamp(): a bound stamp fails without it, and an
+	 *                      unbound one fails with it.
 	 *
 	 * @return bool
 	 */
-	#[\NoDiscard( 'False means the form was sent too fast, too late, or not drawn by us.' )]
-	public function human( string $stamp ): bool {
+	#[\NoDiscard( 'False means the form was sent too fast, too late, for something else, or not drawn by us.' )]
+	public function human( string $stamp, string $bind = '' ): bool {
 		$token = '' === $stamp ? null : $this->signer->inspect( $this->ns(), $stamp );
 
-		if ( ! $token instanceof Token || ! $token->has( 't' ) ) {
+		if ( ! $token instanceof Token ) {
 			return false;
 		}
 
-		$age = $this->now() - $token->int( 't' );
+		// A stamp drawn before the moment was kept to the millisecond says
+		// it in seconds.
+		$drawn = match ( true ) {
+			$token->has( self::MOMENT ) => $token->int( self::MOMENT ),
+			$token->has( 't' )          => $token->int( 't' ) * 1000,
+			default                     => null,
+		};
+
+		if ( null === $drawn || ! hash_equals( '' === $bind ? '' : $this->digest( $bind ), (string) $token->get( self::BINDING, '' ) ) ) {
+			return false;
+		}
+
+		// Never less than nothing: rounding to the millisecond can put the
+		// stamp a fraction ahead of now.
+		$age = max( 0, $this->moment() - $drawn ) / 1000;
 
 		return $age >= $this->min && $age < $this->max;
 	}
@@ -144,13 +191,34 @@ final readonly class FormGuard {
 	}
 
 	/**
-	 * The time.
+	 * What a stamp keeps of what it is bound to.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $bind The value.
+	 *
+	 * @return string 32 hex characters.
+	 */
+	private function digest( string $bind ): string {
+		return substr( hash( 'sha256', $this->ns() . '|' . $bind ), 0, 32 );
+	}
+
+	/**
+	 * Now, in milliseconds.
+	 *
+	 * The fixed clock or a frozen Clock is whole seconds; otherwise the
+	 * real time, to the millisecond, which is what a minimum of a second
+	 * needs.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @return int
 	 */
-	private function now(): int {
-		return $this->now ?? Clock::time();
+	private function moment(): int {
+		if ( null !== $this->now ) {
+			return $this->now * 1000;
+		}
+
+		return ( new Clock() )->is_frozen() ? Clock::time() * 1000 : (int) round( microtime( true ) * 1000 );
 	}
 }

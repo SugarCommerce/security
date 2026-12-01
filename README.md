@@ -267,6 +267,13 @@ if ( FormGuard::trapped( $_POST[ FormGuard::TRAP ] ?? '' ) || ! $guard->human( $
 $visitor = Hash::site( 'visitors' )->ip( $ip ); // keyed: comparable, not reversible
 ```
 
+A person needs three seconds and a page goes stale after a day; both are the constructor's
+(`new FormGuard( $signer, 'checkout', 1.0, DAY_IN_SECONDS )`). The stamp is kept to the millisecond, so a
+minimum of `1.0` is a whole second and `0` checks only that the stamp is ours and fresh. Bind a stamp to
+something of the visitor's -- a basket, a session -- with `$guard->stamp( $basket_token )` and
+`$guard->human( $stamp, $basket_token )`, and one collected once is no use for every request; only a digest
+of the value is signed into the stamp, so a credential never travels in it.
+
 ## SVG somebody else wrote
 
 An SVG inlined into a page runs its scripts and event handlers with the page's
@@ -318,6 +325,7 @@ What each part defends against:
 * **Secrets in logs and bug reports** — `var_dump()` and `print_r()` show `[redacted]`, and every secret argument is a `#[\SensitiveParameter]`.
 * **A burst of attempts** — one atomic increment per attempt; an IPv6 caller counts as its /64; a caller with nothing to count against counts against their address; a counter that cannot count refuses by default.
 * **A script at a form** — a Turnstile token is held to the site's hostnames, its form and one use; a 4xx from Cloudflare is a refusal, so a visitor cannot make the check "unavailable" and slip through a policy that fails open.
+* **A form stamp collected once and replayed** — a FormGuard stamp is signed, namespaced to its form, timed to the millisecond and, when bound, good only for the basket or session it was drawn for, compared in constant time; the bound value itself is never in the stamp.
 * **A replayed or guessed two-factor code** — compared in constant time across the whole window; `verify_after()` refuses a step already used; recovery codes are stored with `password_hash()`.
 * **A hostile SVG** — rebuilt from an allow-list after an XML parse that fetches nothing and refuses a DOCTYPE (so no entity expansion or external entity); event handlers, scripts, styles and outside links are dropped, not escaped.
 * **A stolen key table** — API keys are stored as digests, compared in constant time; visitor addresses are kept as keyed hashes.
