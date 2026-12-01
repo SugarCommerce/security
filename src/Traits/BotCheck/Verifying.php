@@ -1,6 +1,6 @@
 <?php
 /**
- * Turnstile: checking a token.
+ * A bot check: checking a token.
  *
  * @package     SugarCommerce\Security
  * @copyright   Copyright (c) 2026, ArrayPress Limited
@@ -10,17 +10,17 @@
 
 declare( strict_types=1 );
 
-namespace SugarCommerce\Security\Traits\Turnstile;
+namespace SugarCommerce\Security\Traits\BotCheck;
 
-use SugarCommerce\Security\Models\Turnstile\Verification;
-use SugarCommerce\Security\Turnstile\Verifier;
+use SugarCommerce\Security\BotCheck\Expect;
+use SugarCommerce\Security\Models\BotCheck\Verification;
 use WP_Error;
 
 /**
- * Asking Cloudflare about a token, once a request, and turning its answer
- * into true or the plugin's error. For {@see \SugarCommerce\Security\Turnstile\Turnstile}.
+ * Asking the chosen service about a token, once a request, and turning its
+ * answer into true or the plugin's error. For {@see \SugarCommerce\Security\BotCheck\BotCheck}.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 trait Verifying {
 
@@ -28,7 +28,7 @@ trait Verifying {
 	 * The error for a check that has not been completed.
 	 *
 	 * @return WP_Error
-	 * @since 1.0.0
+	 * @since 1.1.0
 	 */
 	public function incomplete(): WP_Error {
 		return new WP_Error(
@@ -44,19 +44,19 @@ trait Verifying {
 	/**
 	 * Check a token.
 	 *
-	 * True where Turnstile is not in use for the place: there is nothing
+	 * True where the check is not in use for the place: there is nothing
 	 * to pass. Whether this person has to pass it at all is required(),
 	 * which the caller asks first.
 	 *
 	 * @param string               $token What the widget produced.
 	 * @param string               $place The place it was produced for.
 	 * @param array<string, mixed> $who   Who sent it, for the hooks. The
-	 *                                    address sent to Cloudflare is
+	 *                                    address sent to the service is
 	 *                                    `ip` when given, and otherwise
 	 *                                    the `visitor_ip` option's.
 	 *
 	 * @return true|WP_Error
-	 * @since 1.0.0
+	 * @since 1.1.0
 	 */
 	public function verify( string $token, string $place, array $who = array() ): true|WP_Error {
 		$place = self::place( $place );
@@ -71,7 +71,7 @@ trait Verifying {
 			return $this->incomplete();
 		}
 
-		$key = hash( 'sha256', $place . '|' . $token );
+		$key = hash( 'sha256', $this->provider()?->id() . '|' . $place . '|' . $token );
 
 		if ( ! isset( $this->asked[ $key ] ) ) {
 			$this->asked[ $key ] = $this->ask( $token, $place, $who );
@@ -81,24 +81,38 @@ trait Verifying {
 	}
 
 	/**
-	 * Ask Cloudflare, and turn its answer into the plugin's.
+	 * Ask the service, and turn its answer into the plugin's.
 	 *
 	 * @param string               $token The token.
 	 * @param string               $place The place.
 	 * @param array<string, mixed> $who   Who sent it.
 	 *
 	 * @return true|WP_Error
-	 * @since 1.0.0
+	 * @since 1.1.0
 	 */
 	private function ask( string $token, string $place, array $who ): true|WP_Error {
-		$secret = $this->secret();
-		$ip     = (string) ( $who['ip'] ?? '' );
+		$secret   = $this->secret();
+		$ip       = (string) ( $who['ip'] ?? '' );
+		$provider = $this->provider();
 
-		$verifier = new Verifier( $secret, $this->hostnames(), $place, (int) $this->config['timeout'], (int) $this->config['max_age'] );
+		// enabled() said there is one; a filter may have said so without.
+		if ( null === $provider ) {
+			return true;
+		}
+
+		$expects = $provider->expects( $this, $place );
+		$expect  = new Expect(
+			$this->hostnames(),
+			$expects['action'],
+			$expects['min_score'],
+			$this->site_key(),
+			(int) $this->config['timeout'],
+			(int) $this->config['max_age']
+		);
 
 		// The address itself, not whatever the plugin stores: it is sent
 		// and not kept.
-		$answer = $verifier->verify( $token, '' !== $ip ? $ip : $this->visitor_ip(), wp_generate_uuid4() );
+		$answer = $provider->verify( $secret, $token, '' !== $ip ? $ip : $this->visitor_ip(), $expect );
 
 		if ( $answer->success ) {
 			$this->record()->answered();
@@ -109,24 +123,24 @@ trait Verifying {
 		$passed = $this->let_through( $answer, $place, $who, $secret );
 
 		/**
-		 * Fires when a Cloudflare Turnstile check does not pass.
+		 * Fires when a bot check does not pass.
 		 *
-		 * For a token Cloudflare refused, and for a check that could not
+		 * For a token the service refused, and for a check that could not
 		 * be made. Not for a form sent with no token at all.
 		 *
 		 * @param string               $place  The place.
-		 * @param string[]             $codes  Cloudflare's error codes, or, when
+		 * @param string[]             $codes  The service's error codes, or, when
 		 *                                     it gave none, why the answer was
 		 *                                     refused: `unreachable`, `http_error`,
 		 *                                     `unreadable`, `wrong_hostname`,
 		 *                                     `wrong_action`, `expired`,
-		 *                                     `token_too_long`.
+		 *                                     `low_score`, `token_too_long`.
 		 * @param array<string, mixed> $who    Who sent it.
 		 * @param bool                 $passed Whether they were let through
 		 *                                     all the same, by the fail-open
 		 *                                     policy.
 		 *
-		 * @since 1.0.0
+		 * @since 1.1.0
 		 */
 		do_action( $this->hook( 'failed' ), $place, $answer->summary(), $who, $passed );
 
@@ -134,7 +148,7 @@ trait Verifying {
 			return true;
 		}
 
-		// Cloudflare answered about the token, so the check itself works.
+		// The service answered about the token, so the check itself works.
 		if ( ! $answer->misconfigured() && ! $answer->unavailable() ) {
 			$this->record()->answered();
 		}
@@ -162,7 +176,7 @@ trait Verifying {
 	 * @param string               $secret The secret key that was used.
 	 *
 	 * @return bool
-	 * @since 1.0.0
+	 * @since 1.1.0
 	 */
 	private function let_through( Verification $answer, string $place, array $who, string $secret ): bool {
 		$kind = '';
@@ -180,20 +194,20 @@ trait Verifying {
 		$this->record()->problem( $kind, $place, $answer->summary(), $secret );
 
 		/**
-		 * Filter whether a visitor is let through when Turnstile cannot be asked.
+		 * Filter whether a visitor is let through when the service cannot be asked.
 		 *
 		 * The default is the plugin's `fail_open` policy.
 		 *
 		 * @param bool                 $open  Whether to let them through.
 		 * @param string               $place The place.
 		 * @param string               $kind  `unavailable` (no answer from
-		 *                                    Cloudflare, or a server error
+		 *                                    the service, or a server error
 		 *                                    there) or `misconfigured` (the
 		 *                                    secret key is missing or not
 		 *                                    accepted).
 		 * @param array<string, mixed> $who   Who sent the token.
 		 *
-		 * @since 1.0.0
+		 * @since 1.1.0
 		 */
 		return (bool) apply_filters( $this->hook( 'fail_open' ), $this->fails_open( $kind, $place, $who ), $place, $kind, $who );
 	}
@@ -202,7 +216,7 @@ trait Verifying {
 	 * The visitor's address, when the caller gave none.
 	 *
 	 * @return string
-	 * @since 1.0.0
+	 * @since 1.1.0
 	 */
 	private function visitor_ip(): string {
 		$given = $this->config['visitor_ip'];

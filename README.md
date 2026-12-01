@@ -1,8 +1,8 @@
 # Security
 
 Signed links that expire, secrets kept encrypted, licence and API keys, rate
-limits that hold under a burst, Cloudflare Turnstile on forms, and two-factor
-codes — for a WordPress plugin.
+limits that hold under a burst, a bot check on forms (Cloudflare Turnstile, Google
+reCAPTCHA or hCaptcha), and two-factor codes — for a WordPress plugin.
 
 ## What it does
 
@@ -23,7 +23,7 @@ read against one clock a test can stop.
 * Keep an API key encrypted in the database, overridable from `wp-config.php` or the environment
 * Issue licence keys, discount codes and API keys, and check one back however it was typed
 * Limit attempts per caller atomically — even twenty requests at once count as twenty
-* Put Cloudflare Turnstile on a form, and tell the owner when it stops working
+* Put Cloudflare Turnstile, Google reCAPTCHA or hCaptcha on a form -- the owner's choice -- and tell the owner when it stops working
 * Add two-factor sign-in with any authenticator app, with recovery codes
 * Stop form bots without a captcha, and count visitors without keeping their addresses
 * Print an SVG somebody else wrote -- an icon, a logo -- with nothing in it that runs
@@ -200,39 +200,94 @@ $rules->allows( 'reset_mail', $email ); // looks
 $rules->hit( 'sign_in', $ip, fail_open: true ); // let through if the store is down
 ```
 
-## Turnstile
+## Bot check: Turnstile, reCAPTCHA or hCaptcha
+
+```php
+use SugarCommerce\Security\BotCheck\BotCheck;
+use SugarCommerce\Security\BotCheck\Providers;
+
+$check = BotCheck::register( [
+	'id'                  => 'members',
+	'label'               => 'Members',
+	'provider'            => fn() => (string) get_option( 'members_bot_check' ), // '', turnstile, recaptcha, hcaptcha
+	'site_key'            => fn() => (string) get_option( 'members_site_key' ),
+	'secret_key'          => fn() => (string) get_option( 'members_secret_key' ),
+	'recaptcha_version'   => fn() => get_option( 'members_recaptcha_version' ), // v2_checkbox, v2_invisible, v3
+	'recaptcha_threshold' => 0.5,
+	'places'              => [ 'signup' => __( 'Sign-up form', 'members' ) ],
+] );
+
+echo $check->widget()->slot( 'signup' );        // in the form
+$passed = $check->verify( $token, 'signup' );    // true, or a 400/403 WP_Error
+
+Providers::names(); // [ 'turnstile' => 'Cloudflare Turnstile', 'recaptcha' => 'Google reCAPTCHA', 'hcaptcha' => 'hCaptcha' ]
+```
+
+The owner picks the service; `provider` is read each time, so the setting is
+all there is to switching. Nothing of any service is loaded, and none is asked
+anything, until one is chosen with both keys saved -- and then only on a page
+with a protected form, never in wp-admin. Their scripts are enqueued, never
+printed; the form's own script draws the widget with `mount()` from the
+library's module (`assets/js/bot-check.js`), the same for all three, and
+`take()`s a token when the form is sent (which is when reCAPTCHA's invisible
+and v3 kinds run).
+
+What each is asked, and what its answer is held to -- siteverify reports these
+and enforces none of them:
+
+| | Asked | Held to |
+|---|---|---|
+| Cloudflare Turnstile | `secret`, `response`, `remoteip`, `idempotency_key` | the site's hostnames, the form's action, `max_age` |
+| Google reCAPTCHA v2 (box or invisible) | `secret`, `response`, `remoteip` | the site's hostnames, `max_age` |
+| Google reCAPTCHA v3 | the same | the hostnames, the form's action, and a score of at least `recaptcha_threshold`; an answer with no score (a v2 token) is refused |
+| hCaptcha | `secret`, `response`, `remoteip`, `sitekey` | the site's hostnames -- except `not-provided`, which hCaptcha may answer under load and which is left to the site key it has already held the token to -- and `max_age` |
+
+An answer that leaves out something expected is refused like a wrong one. Each
+service's published test keys pass everybody; their answers are held to
+nothing, and `status()` says "On with test keys".
+
+Everything else is the same whichever is chosen. A token is asked about once a
+request. `fail_open` decides what an outage or a refused secret does (closed by
+default); a 4xx from the service, or a wrong hostname, action or score, is a
+refusal and never let through by it. Either way the owner is told by an admin
+notice and Site Health, under the service's name. `status()` gives a settings
+card its word and tone, `key_test()->run()` backs a Test Keys button (siteverify
+is asked about a token that is not one: an answer about the token means the
+secret is good, and hCaptcha also says when the two keys are not a pair),
+`clean_key()` is a key field's sanitize callback, and the privacy policy guide
+is offered the chosen service's paragraph -- or, with none chosen, one for each
+it may be (`providers` narrows the list). Hooks are `{id}_bot_check_*` and the
+error field `bot_check`; `prefix`, `field` and the rest can be given. Every
+sentence can be replaced through `messages`; a closure is handed the provider,
+so one sentence can name whichever is chosen.
+
+A `Provider` is one service: its script and widget parameters, what it
+`expects()`, `verify( $secret, $token, $ip, Expect )`, its key shapes and test
+keys, its privacy links and its own words (`message( 'name' )`, `'company'`,
+`'dashboard'`, `'keys_url'`). On its own:
+
+```php
+use SugarCommerce\Security\BotCheck\Expect;
+
+$answer = Providers::get( 'recaptcha' )->verify( $secret, $token, $ip, new Expect( [ 'shop.example.com' ], 'checkout', 0.5 ) );
+// $answer->success, ->reason, ->score, ->misconfigured(), ->unavailable(), ->stale()
+```
+
+### Turnstile, as it was
+
+`Turnstile\Turnstile` is a `BotCheck` with Cloudflare fixed and switched by its
+`enabled` option, under its old names (`{id}_turnstile_*` hooks, the
+`turnstile` field, `Turnstile\Widget` with its `data-turnstile-*` markup, and
+`assets/js/turnstile.js`, which is the same module). Deprecated, not removed:
+code written for it keeps working.
 
 ```php
 use SugarCommerce\Security\Turnstile\Turnstile;
 
-$turnstile = Turnstile::register( [
-	'id'         => 'members',
-	'label'      => 'Members',
-	'enabled'    => fn() => (bool) get_option( 'members_turnstile' ),
-	'site_key'   => fn() => (string) get_option( 'members_turnstile_site_key' ),
-	'secret_key' => fn() => (string) get_option( 'members_turnstile_secret' ),
-	'places'     => [ 'signup' => __( 'Sign-up form', 'members' ) ],
-] );
-
-echo $turnstile->widget()->slot( 'signup' );              // in the form
-
-$passed = $turnstile->verify( $token, 'signup' );        // true, or a 400/403 WP_Error
+$turnstile = Turnstile::register( [ 'id' => 'members', 'enabled' => fn() => (bool) get_option( 'members_turnstile' ) /* , keys, places */ ] );
 ```
 
-Nothing of Cloudflare's is loaded until the owner switches it on with both
-keys, and then only on a page with a protected form. A token is held to the
-site's hostnames, the form it was made for, and once per request; an answer
-from Cloudflare that leaves out the hostname or the action is refused like a
-wrong one (a widget rendered without `data-action` is not your form). `fail_open`
-decides what a Cloudflare outage or a refused key does; either way the owner is
-told by an admin notice (core's `wp_admin_notice()`) and Site Health. `status()` gives a settings card its
-word and tone, `key_test()->run()` backs a Test Keys button, `clean_key()` is a
-settings field's sanitize callback, and a paragraph is offered to the privacy
-policy guide. The form's script draws the widget with `mount()` from the
-library's script module (`assets/js/turnstile.js`). Hooks are named from
-`{id}_turnstile`, and every sentence can be replaced through `messages`.
-
-`Verifier` is the server check on its own:
+`Turnstile\Verifier` is Cloudflare's server check on its own:
 `( new Verifier( $secret ) )->for_hostnames( 'shop.example.com' )->passes( $token, $ip )`.
 
 ## Two-factor codes
@@ -324,7 +379,7 @@ What each part defends against:
 * **A leaked database dump** — AES-256-GCM, so a value altered in the database fails to decrypt instead of decrypting to something else; each purpose has its own key.
 * **Secrets in logs and bug reports** — `var_dump()` and `print_r()` show `[redacted]`, and every secret argument is a `#[\SensitiveParameter]`.
 * **A burst of attempts** — one atomic increment per attempt; an IPv6 caller counts as its /64; a caller with nothing to count against counts against their address; a counter that cannot count refuses by default.
-* **A script at a form** — a Turnstile token is held to the site's hostnames, its form and one use; a 4xx from Cloudflare is a refusal, so a visitor cannot make the check "unavailable" and slip through a policy that fails open.
+* **A script at a form** — a bot-check token is held to the site's hostnames, its form (where the service names one), one use and, for reCAPTCHA v3, the site's score; a 4xx from the service is a refusal, so a visitor cannot make the check "unavailable" and slip through a policy that fails open.
 * **A form stamp collected once and replayed** — a FormGuard stamp is signed, namespaced to its form, timed to the millisecond and, when bound, good only for the basket or session it was drawn for, compared in constant time; the bound value itself is never in the stamp.
 * **A replayed or guessed two-factor code** — compared in constant time across the whole window; `verify_after()` refuses a step already used; recovery codes are stored with `password_hash()`.
 * **A hostile SVG** — rebuilt from an allow-list after an XML parse that fetches nothing and refuses a DOCTYPE (so no entity expansion or external entity); event handlers, scripts, styles and outside links are dropped, not escaped.
@@ -333,12 +388,13 @@ What each part defends against:
 ## Layout
 
 `Tokens/` signed links, `Encryption/` the cipher and `Secrets`, `RateLimit/`
-the limiter and its stores, `Turnstile/` Cloudflare Turnstile, `TwoFactor/`
+the limiter and its stores, `BotCheck/` the bot check and its `Providers/`,
+`Turnstile/` Cloudflare Turnstile under its old names, `TwoFactor/`
 TOTP and recovery codes, and at the top the small pieces (`Keys`, `Random`,
 `Code`, `ApiKey`, `Uuid`, `Hash`, `FormGuard`, `Svg`, `CountryRisk`, whose lists are `data/country-risk.php`). `Models/` holds the data
 shapes and nothing that does work, by the same areas: a rate-limit `Decision`, a
-verified `Token` and why one was refused (`Tokens/Reason`), a Turnstile
-`Verification` with its `Reason` and Cloudflare `ErrorCode`, and the TOTP
+verified `Token` and why one was refused (`Tokens/Reason`), a bot-check
+`Verification` with its `Reason` and `ErrorCode` (and Turnstile's own), and the TOTP
 `Algorithm`. `Traits/<Class>/` holds the jobs a larger class is split into.
 
 ## Requirements
