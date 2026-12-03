@@ -232,6 +232,14 @@ function get_transient( $name ) {
 	return $GLOBALS['ts_transients'][ $name ] ?? false;
 }
 
+function delete_transient( $name ) {
+	$had = isset( $GLOBALS['ts_transients'][ $name ] );
+
+	unset( $GLOBALS['ts_transients'][ $name ] );
+
+	return $had;
+}
+
 function update_user_meta( $id, $key, $value ) {
 	$GLOBALS['ts_meta']['user'][ $id ][ $key ] = $value;
 

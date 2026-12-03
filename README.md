@@ -25,6 +25,7 @@ read against one clock a test can stop.
 * Limit attempts per caller atomically — even twenty requests at once count as twenty
 * Put Cloudflare Turnstile, Google reCAPTCHA or hCaptcha on a form -- the owner's choice -- and tell the owner when it stops working
 * Add two-factor sign-in with any authenticator app, with recovery codes
+* Email a six-digit code to confirm an address or as a second factor, kept only as a hash and limited in sends and guesses
 * Stop form bots without a captcha, and count visitors without keeping their addresses
 * Print an SVG somebody else wrote -- an icon, a logo -- with nothing in it that runs
 * Weigh a country in a fraud rule: elevated payment-fraud rates, comprehensive sanctions
@@ -317,6 +318,47 @@ $index  = RecoveryCodes::verify( $typed, $hashes ); // consume that one
 RFC 6238, checked against its reference vectors. Leave the algorithm on SHA-1:
 several apps ignore anything else.
 
+## Codes sent by email
+
+Six digits sent to an address -- to confirm it at a checkout, or as a second
+factor at sign-in. This makes, keeps and checks the code; who gets one and the
+email itself are yours.
+
+```php
+use SugarCommerce\Security\OneTimeCode;
+use SugarCommerce\Security\OneTimeCode\Transients;
+use SugarCommerce\Security\Models\OneTimeCode\Outcome;
+
+$codes = new OneTimeCode( $limiter, new Transients( 'myplugin_code_' ), name: 'login' );
+
+// Slot: where it is kept (a user, a basket). Subject: who it is sent to.
+$issued = $codes->issue( (string) $user->ID, $email, [ 'remember' => true ] );
+
+if ( $issued->limited() ) { /* too many sent; try later */ }
+if ( $issued->ok() ) { wp_mail( $email, 'Your code', $issued->code ); }
+
+$result = $codes->verify( (string) $user->ID, $email, $typed ); // "123 456" is fine
+match ( $result->outcome ) {
+    Outcome::Accepted => sign_in( $user, $result->data ),  // used up now
+    Outcome::Wrong    => 'That code is not right.',
+    Outcome::Expired  => 'That code has run out. Ask for a new one.',
+    Outcome::Spent    => 'Too many tries. Ask for a new one.',
+};
+```
+
+Kept only as an HMAC bound to the slot and the subject, so a code for one
+address never checks out for another and a database dump has nothing to type
+in. Ten minutes, five guesses and three sends by default (`lifetime:`,
+`tries:`, `sends:`, `digits:`), the guesses counted by the limiter *before*
+the comparison so five at once are five; a limiter that cannot count refuses.
+A new code replaces the last and starts its guesses again.
+
+Where the form must not say which addresses it knows, issue a decoy for the
+ones it does not -- `issue( $slot, $email, decoy: true )` -- send nothing, and
+the answers match: the same send limit, the same record, and `Wrong` for every
+guess. Keep the record anywhere with a `OneTimeCode\Store` of your own (user
+meta, a session); `Transients` is the default kind.
+
 ## Forms and visitors
 
 ```php
@@ -390,6 +432,7 @@ What each part defends against:
 * **A script at a form** — a bot-check token is held to the site's hostnames, its form (where the service names one), one use and, for reCAPTCHA v3, the site's score; a 4xx from the service is a refusal, so a visitor cannot make the check "unavailable" and slip through a policy that fails open.
 * **A form stamp collected once and replayed** — a FormGuard stamp is signed, namespaced to its form, timed to the millisecond and, when bound, good only for the basket or session it was drawn for, compared in constant time; the bound value itself is never in the stamp.
 * **A replayed or guessed two-factor code** — compared in constant time across the whole window; `verify_after()` refuses a step already used; recovery codes are stored with `password_hash()`.
+* **A guessed or reused emailed code** — kept as an HMAC bound to its slot and subject, guesses counted atomically before the comparison, used up when accepted, sends per address limited; a decoy answers exactly as a real code does.
 * **A hostile SVG** — rebuilt from an allow-list after an XML parse that fetches nothing and refuses a DOCTYPE (so no entity expansion or external entity); event handlers, scripts, styles and outside links are dropped, not escaped.
 * **A stolen key table** — API keys are stored as digests, compared in constant time; visitor addresses are kept as keyed hashes.
 
@@ -398,12 +441,12 @@ What each part defends against:
 `Tokens/` signed links, `Encryption/` the cipher and `Secrets`, `RateLimit/`
 the limiter and its stores, `BotCheck/` the bot check and its `Providers/`,
 `Turnstile/` Cloudflare Turnstile under its old names, `TwoFactor/`
-TOTP and recovery codes, and at the top the small pieces (`Keys`, `Random`,
-`Code`, `ApiKey`, `Uuid`, `Hash`, `FormGuard`, `Svg`, `CountryRisk`, whose lists are `data/country-risk.php`). `Models/` holds the data
+TOTP and recovery codes, `OneTimeCode/` where an emailed code is kept, and at the top the small pieces (`Keys`, `Random`,
+`Code`, `OneTimeCode`, `ApiKey`, `Uuid`, `Hash`, `FormGuard`, `Svg`, `CountryRisk`, whose lists are `data/country-risk.php`). `Models/` holds the data
 shapes and nothing that does work, by the same areas: a rate-limit `Decision`, a
 verified `Token` and why one was refused (`Tokens/Reason`), a bot-check
-`Verification` with its `Reason` and `ErrorCode` (and Turnstile's own), and the TOTP
-`Algorithm`. `Traits/<Class>/` holds the jobs a larger class is split into.
+`Verification` with its `Reason` and `ErrorCode` (and Turnstile's own), the TOTP
+`Algorithm`, and an emailed code's `Issued`, `Result` and `Outcome`. `Traits/<Class>/` holds the jobs a larger class is split into.
 
 ## Requirements
 

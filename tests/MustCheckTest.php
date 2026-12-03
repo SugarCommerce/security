@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use SugarCommerce\Security\ApiKey;
 use SugarCommerce\Security\FormGuard;
 use SugarCommerce\Security\Hash;
+use SugarCommerce\Security\OneTimeCode;
 use SugarCommerce\Security\RateLimit\Rules;
 use SugarCommerce\Security\Tokens\Signer;
 use SugarCommerce\Security\Turnstile\Verifier;
@@ -49,6 +50,7 @@ final class MustCheckTest extends TestCase {
 			array( Rules::class, 'allows' ),
 			array( Verifier::class, 'passes' ),
 			array( Totp::class, 'verify_after' ),
+			array( OneTimeCode::class, 'verify' ),
 		);
 
 		$named = array();
