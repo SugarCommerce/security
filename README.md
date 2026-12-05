@@ -351,7 +351,10 @@ address never checks out for another and a database dump has nothing to type
 in. Ten minutes, five guesses and three sends by default (`lifetime:`,
 `tries:`, `sends:`, `digits:`), the guesses counted by the limiter *before*
 the comparison so five at once are five; a limiter that cannot count refuses.
-A new code replaces the last and starts its guesses again.
+A new code replaces the last and starts its guesses again -- but not the
+subject's day: ten codes and twenty wrong guesses a day for one subject,
+whatever slot or code (`daily:`, `misses:`), so asking for code after code
+does not buy more guesses at an address. `Spent` once those are gone.
 
 Where the form must not say which addresses it knows, issue a decoy for the
 ones it does not -- `issue( $slot, $email, decoy: true )` -- send nothing, and
@@ -432,7 +435,7 @@ What each part defends against:
 * **A script at a form** — a bot-check token is held to the site's hostnames, its form (where the service names one), one use and, for reCAPTCHA v3, the site's score; a 4xx from the service is a refusal, so a visitor cannot make the check "unavailable" and slip through a policy that fails open.
 * **A form stamp collected once and replayed** — a FormGuard stamp is signed, namespaced to its form, timed to the millisecond and, when bound, good only for the basket or session it was drawn for, compared in constant time; the bound value itself is never in the stamp.
 * **A replayed or guessed two-factor code** — compared in constant time across the whole window; `verify_after()` refuses a step already used; recovery codes are stored with `password_hash()`.
-* **A guessed or reused emailed code** — kept as an HMAC bound to its slot and subject, guesses counted atomically before the comparison, used up when accepted, sends per address limited; a decoy answers exactly as a real code does.
+* **A guessed or reused emailed code** — kept as an HMAC bound to its slot and subject, guesses counted atomically before the comparison, used up when accepted, sends and wrong guesses per address limited by the hour and the day; a decoy answers exactly as a real code does.
 * **A hostile SVG** — rebuilt from an allow-list after an XML parse that fetches nothing and refuses a DOCTYPE (so no entity expansion or external entity); event handlers, scripts, styles and outside links are dropped, not escaped.
 * **A stolen key table** — API keys are stored as digests, compared in constant time; visitor addresses are kept as keyed hashes.
 

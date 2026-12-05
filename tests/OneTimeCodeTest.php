@@ -170,6 +170,62 @@ final class OneTimeCodeTest extends TestCase {
 		$this->assertTrue( $codes->issue( '42', 'dave@example.com' )->ok() );
 	}
 
+	public function test_a_subject_is_sent_only_so_many_codes_in_a_day(): void {
+		$codes = $this->codes();
+
+		// Three every ten minutes, waited out, until the day's ten are gone.
+		for ( $i = 0; $i < 10; $i++ ) {
+			if ( $i > 0 && 0 === $i % 3 ) {
+				Clock::advance( 600 );
+			}
+
+			$this->assertTrue( $codes->issue( 'cart-' . $i, 'dave@example.com' )->ok(), "send $i" );
+		}
+
+		Clock::advance( 600 );
+
+		$this->assertTrue( $codes->issue( 'cart-10', 'dave@example.com' )->limited(), 'The eleventh in a day is refused, whatever the ten-minute window says.' );
+		$this->assertTrue( $codes->issue( 'cart-10', 'eve@example.com' )->ok(), 'Somebody else is not held up by it.' );
+
+		Clock::advance( 86400 );
+
+		$this->assertTrue( $codes->issue( 'cart-10', 'dave@example.com' )->ok(), 'And it lifts the next day.' );
+	}
+
+	public function test_a_subject_gets_only_so_many_wrong_guesses_in_a_day_whatever_the_code(): void {
+		$codes = $this->codes();
+
+		// Twenty wrong guesses, five at each of four codes: new codes do not
+		// start the day's count again.
+		for ( $round = 0; $round < 4; $round++ ) {
+			Clock::advance( 600 );
+			$code = $codes->issue( '42', 'dave@example.com' )->code;
+
+			for ( $i = 0; $i < 5; $i++ ) {
+				$this->assertSame( Outcome::Wrong, $codes->verify( '42', 'dave@example.com', self::other( $code ) )->outcome, "round $round guess $i" );
+			}
+		}
+
+		Clock::advance( 600 );
+		$code = $codes->issue( '42', 'dave@example.com' )->code;
+
+		$this->assertSame( Outcome::Spent, $codes->verify( '42', 'dave@example.com', $code )->outcome, 'Even the right code, once the day\'s guesses are gone.' );
+
+		$eve = $codes->issue( '43', 'eve@example.com' )->code;
+		$this->assertTrue( $codes->verify( '43', 'eve@example.com', $eve )->accepted(), 'Somebody else is not held up by it.' );
+
+		Clock::advance( 86400 );
+		$code = $codes->issue( '42', 'dave@example.com' )->code;
+
+		$this->assertTrue( $codes->verify( '42', 'dave@example.com', $code )->accepted(), 'And it lifts the next day.' );
+	}
+
+	public function test_no_daily_limit_is_refused(): void {
+		$this->expectException( \InvalidArgumentException::class );
+
+		new OneTimeCode( new Limiter( $this->counters, 'limiter-secret' ), new Transients( 'test_code_' ), daily: 0 );
+	}
+
 	public function test_a_code_for_one_subject_does_not_check_out_for_another(): void {
 		$codes = $this->codes();
 		$code  = $codes->issue( '42', 'dave@example.com' )->code;

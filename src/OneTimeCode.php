@@ -52,6 +52,12 @@ use SensitiveParameter;
  *     again.
  *   - **A few sends each**, per subject, so the form cannot be used to
  *     flood somebody's inbox.
+ *   - **A day's worth, per subject, and no more.** The limits step back:
+ *     five guesses a code, three codes in ten minutes, then ten codes
+ *     and twenty wrong guesses a day for one subject, whatever slot or
+ *     code they were at. So asking for code after code buys a guesser
+ *     twenty tries a day at an address, not twenty an hour, and the
+ *     address's owner is not mailed more than ten codes a day.
  *   - **Ten minutes**, then it is gone. Used, it is gone at once.
  *   - **Compared in constant time.**
  *
@@ -68,6 +74,13 @@ use SensitiveParameter;
  * @since 1.0.0
  */
 final readonly class OneTimeCode {
+
+	/**
+	 * The daily limits' window, in seconds.
+	 *
+	 * @since 1.0.0
+	 */
+	private const DAY = 86400;
 
 	/**
 	 * A code keeper.
@@ -91,6 +104,9 @@ final readonly class OneTimeCode {
 	 * @param int         $tries    Guesses one code gets.
 	 * @param int         $sends    Codes one subject can be sent in a
 	 *                              lifetime.
+	 * @param int         $daily    Codes one subject can be sent in a day.
+	 * @param int         $misses   Wrong guesses at one subject's codes
+	 *                              in a day, whichever code.
 	 * @param int         $digits   Code length, 6 to 10.
 	 *
 	 * @throws InvalidArgumentException When a limit is below one, the
@@ -107,6 +123,8 @@ final readonly class OneTimeCode {
 		private int $tries = 5,
 		private int $sends = 3,
 		private int $digits = 6,
+		private int $daily = 10,
+		private int $misses = 20,
 	) {
 		if ( '' === trim( $name ) ) {
 			throw new InvalidArgumentException( 'One-time codes need a name, so their counters are their own.' );
@@ -114,8 +132,8 @@ final readonly class OneTimeCode {
 
 		// Nought is "no limit" to the limiter, which for guesses at six
 		// digits is no protection at all.
-		if ( $lifetime < 1 || $tries < 1 || $sends < 1 ) {
-			throw new InvalidArgumentException( 'A one-time code needs a lifetime, a tries limit and a send limit of at least one.' );
+		if ( $lifetime < 1 || $tries < 1 || $sends < 1 || $daily < 1 || $misses < 1 ) {
+			throw new InvalidArgumentException( 'A one-time code needs a lifetime, a tries limit and send and guess limits of at least one.' );
 		}
 
 		if ( $digits < 6 || $digits > 10 ) {
@@ -143,6 +161,8 @@ final readonly class OneTimeCode {
 			'tries'    => $this->tries,
 			'sends'    => $this->sends,
 			'digits'   => $this->digits,
+			'daily'    => $this->daily,
+			'misses'   => $this->misses,
 		);
 	}
 
@@ -180,6 +200,14 @@ final readonly class OneTimeCode {
 
 		if ( $limit->denied() ) {
 			return new Issued( '', 0, $this->lifetime, $limit );
+		}
+
+		// The day's, counted only for a send the short window let through,
+		// so a burst refused there does not use up tomorrow's patience.
+		$day = $this->limiter->hit( $this->name . '_day:' . $subject, $this->daily, self::DAY, fail_open: false );
+
+		if ( $day->denied() ) {
+			return new Issued( '', 0, $this->lifetime, $day );
 		}
 
 		$code   = str_pad( (string) random_int( 0, ( 10 ** $this->digits ) - 1 ), $this->digits, '0', STR_PAD_LEFT );
@@ -232,12 +260,22 @@ final readonly class OneTimeCode {
 			return new Result( Outcome::Spent );
 		}
 
+		// The subject's wrong guesses today, at any of its codes: a new code
+		// starts its own five again, but not these.
+		$missed = $this->name . '_miss:' . $subject;
+
+		if ( $this->limiter->check( $missed, $this->misses, self::DAY )->denied() ) {
+			return new Result( Outcome::Spent );
+		}
+
 		// Hashed and compared whatever was typed, so a guess of the wrong
 		// length takes as long as any other.
 		$code  = (string) preg_replace( '/\D+/', '', $code );
 		$right = hash_equals( $record['hash'], $this->hash( $code, $slot, $subject ) );
 
 		if ( ! $right || strlen( $code ) !== $this->digits || ! empty( $record['decoy'] ) ) {
+			$this->limiter->hit( $missed, $this->misses, self::DAY, fail_open: false );
+
 			return new Result( Outcome::Wrong );
 		}
 
