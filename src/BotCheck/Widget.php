@@ -280,10 +280,6 @@ readonly class Widget {
 	 * @since 1.1.0
 	 */
 	public function register_module(): void {
-		if ( ! function_exists( 'wp_register_script_module' ) ) {
-			return;
-		}
-
 		$url = $this->module_url();
 
 		if ( '' !== $url ) {
