@@ -12,6 +12,8 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Security\BotCheck;
 
+use SugarCommerce\Dates\Site;
+
 /**
  * The bot check on both tabs of Site Health, under the chosen service's name.
  *
@@ -210,7 +212,7 @@ readonly class SiteHealth {
 	 * @since 1.1.0
 	 */
 	private static function moment( int $time ): string {
-		return (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time );
+		return Site::format_unix( $time, Site::datetime_format() );
 	}
 
 	/**

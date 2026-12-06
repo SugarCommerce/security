@@ -373,8 +373,12 @@ function wp_enqueue_style( $handle ) {
 	$GLOBALS['ts_enqueued']['styles'][ $handle ]['enqueued'] = true;
 }
 
-function wp_date( $format, $time ) {
+function wp_date( $format, $time, $timezone = null ) {
 	return gmdate( 'Y-m-d H:i', (int) $time );
+}
+
+function wp_timezone() {
+	return new DateTimeZone( 'UTC' );
 }
 
 function wp_add_privacy_policy_content( $name, $content ) {
