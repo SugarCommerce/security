@@ -42,7 +42,7 @@ readonly class PrivacyText {
 	}
 
 	/**
-	 * Listen.
+	 * Offer the paragraph to the privacy policy guide, on admin_init.
 	 *
 	 * @return void
 	 * @since 1.1.0

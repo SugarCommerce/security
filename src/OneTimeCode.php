@@ -22,8 +22,6 @@ use SugarCommerce\Security\RateLimit\Limiter;
 use SensitiveParameter;
 
 /**
- * Class OneTimeCode
- *
  * The six digits emailed to confirm an address, or texted as a second
  * factor: proof that whoever is typing can read what was sent there.
  * Sending it is the caller's job; this makes it, keeps it and checks it.

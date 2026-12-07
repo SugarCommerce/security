@@ -18,8 +18,6 @@ use SugarCommerce\Security\Traits\Secrets\Stored;
 use WP_Error;
 
 /**
- * Class Secrets
- *
  * Where a plugin keeps an API key: a constant in wp-config.php when the site
  * defines one, an environment variable when the host injects one, and
  * otherwise an option stored encrypted. Read it the same way whichever it is.
@@ -88,6 +86,9 @@ class Secrets {
 	private array $tracked = array();
 
 	/**
+	 * A plugin's secret store: options, constants and environment
+	 * variables named from its prefix, encrypted under one cipher.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string      $prefix         The plugin's prefix, such as

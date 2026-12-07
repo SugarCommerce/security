@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\Tokens;
 
 /**
- * Class Ttl
- *
  * `$signer->sign( 'magic-link', $claims, 900 )` is a unit bug waiting to
  * happen — 900 what? `Ttl::FIFTEEN_MINUTES` cannot be misread, and
  * `Ttl::hours( 2 )` cannot be miscalculated.

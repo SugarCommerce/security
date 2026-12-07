@@ -42,7 +42,7 @@ readonly class Notice {
 	}
 
 	/**
-	 * Listen.
+	 * Show the notice on admin screens when it is due.
 	 *
 	 * @return void
 	 * @since 1.1.0

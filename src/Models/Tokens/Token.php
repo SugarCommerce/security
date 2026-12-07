@@ -15,8 +15,6 @@ namespace SugarCommerce\Security\Models\Tokens;
 use SugarCommerce\Dates\Clock;
 
 /**
- * Class Token
- *
  * Only ever constructed by {@see \SugarCommerce\Security\Tokens\Signer} after a signature has been
  * verified, so holding one of these means the payload is authentic — it
  * came from something holding your secret and has not been altered.
@@ -29,6 +27,8 @@ use SugarCommerce\Dates\Clock;
 final readonly class Token {
 
 	/**
+	 * The claims of a token that verified, and when it runs out.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string                         $namespace  Purpose the token was verified under.

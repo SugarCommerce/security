@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security;
 
 /**
- * Class Keys
- *
  * A signer and a cipher each need a secret, and neither cares where it
  * comes from. On a WordPress site there is already somewhere sensible: the
  * keys and salts in wp-config.php, which every install has and which are

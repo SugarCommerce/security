@@ -15,8 +15,6 @@ namespace SugarCommerce\Security\Models\OneTimeCode;
 use SugarCommerce\Security\Models\RateLimit\Decision;
 
 /**
- * Class Issued
- *
  * Holds the code in the clear, the one time it ever is: send it, then let
  * this go. Nothing else keeps it.
  *
@@ -25,6 +23,9 @@ use SugarCommerce\Security\Models\RateLimit\Decision;
 final readonly class Issued {
 
 	/**
+	 * What issuing a code came to: the code, when it runs out, and what the
+	 * send limit said.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string   $code       The code to send; '' when none was made.

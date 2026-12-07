@@ -15,8 +15,6 @@ namespace SugarCommerce\Security\RateLimit;
 use SugarCommerce\Security\Models\RateLimit\Decision;
 
 /**
- * Class Rules
- *
  * Every limit an application enforces, in one table of
  * `action => [ limit, seconds ]`, and the only way call sites reach the
  * limiter.
@@ -46,6 +44,8 @@ final readonly class Rules {
 	private array $rules;
 
 	/**
+	 * An application's limits by action, each checked as it is given.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param Limiter                              $limiter Where attempts are counted.

@@ -19,8 +19,6 @@ use SugarCommerce\Security\Keys;
 use WP_Error;
 
 /**
- * Class Cipher
- *
  * Encrypts a string on the way into the database and decrypts it on the
  * way out, so a leaked dump or a backup on somebody's laptop holds
  * ciphertext where the API key was.
@@ -177,6 +175,9 @@ final class Cipher {
 	private bool $named;
 
 	/**
+	 * A cipher for one plugin's values, under its own key or one derived
+	 * from the site, and for one purpose.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string      $prefix What marks this plugin's values, such as

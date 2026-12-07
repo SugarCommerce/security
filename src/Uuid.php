@@ -15,8 +15,6 @@ namespace SugarCommerce\Security;
 use SugarCommerce\Dates\Clock;
 
 /**
- * Class Uuid
- *
  * Version 4 and version 7.
  *
  * **Prefer v7 for anything that becomes a database key.** A v4 UUID is

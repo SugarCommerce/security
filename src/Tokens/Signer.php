@@ -19,8 +19,6 @@ use SugarCommerce\Security\Models\Tokens\Reason;
 use SugarCommerce\Security\Models\Tokens\Token;
 
 /**
- * Class Signer
- *
  * Stateless tokens for links you email people: magic sign-in, password
  * reset, download URLs, unsubscribe, abandoned-cart resume. The token
  * carries its own claims and expiry and needs no database row.

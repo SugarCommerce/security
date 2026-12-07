@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security;
 
 /**
- * Class Code
- *
  * Codes a person has to read off a screen, a card, or an email and type
  * somewhere else: discount codes, licence keys, order references,
  * invitations.

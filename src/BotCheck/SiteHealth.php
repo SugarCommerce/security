@@ -46,7 +46,8 @@ readonly class SiteHealth {
 	}
 
 	/**
-	 * Listen.
+	 * Add the section to Site Health's Info tab -- or to the plugin's own
+	 * section, through its filter -- and the check to its Status tab.
 	 *
 	 * @return void
 	 * @since 1.1.0

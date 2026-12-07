@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security;
 
 /**
- * Class Hash
- *
  * For the values an application has to store in order to count, compare or
  * rate-limit, but has no business being able to read back: addresses, user
  * agents, an email used only as a key.
@@ -36,6 +34,8 @@ namespace SugarCommerce\Security;
 final readonly class Hash {
 
 	/**
+	 * A hasher under one secret.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string $secret Signing key. Losing it does not lose data, but it

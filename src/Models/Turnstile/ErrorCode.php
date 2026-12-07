@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\Models\Turnstile;
 
 /**
- * Enum ErrorCode
- *
  * Cloudflare's `error-codes`, named. They fall into three groups, and only
  * the first is the visitor's doing:
  *

@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security;
 
 /**
- * Class CountryRisk
- *
  * Two point-in-time lists of two-letter country codes, kept as data in
  * `data/country-risk.php`: territories with elevated payment-fraud rates,
  * and territories under comprehensive sanctions. Policy rather than
@@ -92,6 +90,7 @@ final class CountryRisk {
 	 * The lists, read from the data file once a request.
 	 *
 	 * @return array{high_risk: list<string>, sanctioned: list<string>}
+	 * @since 1.0.0
 	 */
 	private static function lists(): array {
 		if ( null === self::$lists ) {
@@ -112,6 +111,7 @@ final class CountryRisk {
 	 * @param string $code Raw code.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private static function normalize( string $code ): string {
 		return strtoupper( trim( $code ) );

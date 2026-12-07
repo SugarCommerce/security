@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\Models\TwoFactor;
 
 /**
- * Enum Algorithm
- *
  * RFC 6238 allows SHA-1, SHA-256 and SHA-512. In practice **SHA-1 is
  * the only safe default**: Google Authenticator and several other apps
  * silently ignore the `algorithm` parameter in an enrolment URI and

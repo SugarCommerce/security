@@ -15,8 +15,6 @@ namespace SugarCommerce\Security\TwoFactor;
 use SugarCommerce\Security\Code;
 
 /**
- * Class RecoveryCodes
- *
  * The fallback for a user whose phone is lost, wiped, or simply not to
  * hand. Nothing in RFC 6238 covers these — they are a product concern,
  * and the details are where implementations go wrong:

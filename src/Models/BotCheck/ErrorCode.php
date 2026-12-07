@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\Models\BotCheck;
 
 /**
- * Enum ErrorCode
- *
  * Cloudflare, Google and hCaptcha each answer siteverify with an
  * `error-codes` list, and share most of the names: Google's six are all
  * Cloudflare's too (developers.google.com/recaptcha/docs/verify), and

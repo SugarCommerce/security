@@ -17,8 +17,6 @@ use SugarCommerce\Security\Models\Tokens\Token;
 use SugarCommerce\Security\Tokens\Signer;
 
 /**
- * Class FormGuard
- *
  * For the form anybody can submit — a contact form, an abuse report — where
  * a third-party captcha would send every visitor's address to somebody
  * else, and lock out the people a screen reader or a strict browser leaves
@@ -79,6 +77,9 @@ final readonly class FormGuard {
 	public const int MAX = 86400;
 
 	/**
+	 * A guard for one form: how fast a person can fill it in, and how long
+	 * it stays fresh.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param Signer      $signer Signs the stamp. `Signer::site( 'forms' )`

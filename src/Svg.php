@@ -17,8 +17,6 @@ use DOMElement;
 use DOMNode;
 
 /**
- * Class Svg
- *
  * The family's one SVG cleaner: sugarcommerce/fields' icon sets and
  * anything else that prints an SVG it did not write go through it.
  *
@@ -337,6 +335,7 @@ final class Svg {
 	 *                            outer element's).
 	 *
 	 * @return array<string, string> By the attribute's own spelling.
+	 * @since 1.0.0
 	 */
 	private static function attributes( DOMElement $element, bool $root = false, bool $classes = false ): array {
 		$allowed = $root ? self::ROOT_ATTRIBUTES : self::ATTRIBUTES;
@@ -391,6 +390,7 @@ final class Svg {
 	 * @param bool    $classes Whether the shapes keep their class names.
 	 *
 	 * @return string Markup.
+	 * @since 1.0.0
 	 */
 	private static function children( DOMNode $node, bool $classes = false ): string {
 		$markup = '';
@@ -439,6 +439,7 @@ final class Svg {
 	 * @param string $value Its value.
 	 *
 	 * @return string|null Null to drop it.
+	 * @since 1.0.0
 	 */
 	private static function clean_value( string $name, string $value ): ?string {
 		$value = trim( $value );
@@ -467,6 +468,7 @@ final class Svg {
 	 * @param string $value The class attribute.
 	 *
 	 * @return string Space-separated; '' when none is left.
+	 * @since 1.0.0
 	 */
 	private static function class_names( string $value ): string {
 		$names = array_map(
@@ -483,6 +485,7 @@ final class Svg {
 	 * @param string $style The style attribute.
 	 *
 	 * @return array<string, string> Attribute by lower-case name; only safe values.
+	 * @since 1.0.0
 	 */
 	private static function style_attributes( string $style ): array {
 		$found = [];
@@ -515,6 +518,7 @@ final class Svg {
 	 * @param string $name Lower-case name.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private static function spelling( string $name ): string {
 		return [
@@ -536,6 +540,7 @@ final class Svg {
 	 * @param array<string, string> $attributes By name.
 	 *
 	 * @return string With a leading space, or empty.
+	 * @since 1.0.0
 	 */
 	private static function render_attributes( array $attributes ): string {
 		$markup = '';
@@ -553,6 +558,7 @@ final class Svg {
 	 * @param float $number The number.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private static function number( float $number ): string {
 		return rtrim( rtrim( sprintf( '%.3F', $number ), '0' ), '.' );

@@ -197,7 +197,7 @@ readonly class Record {
 	}
 
 	/**
-	 * Now.
+	 * The time now, as Unix time: the clock given for tests, or the real one.
 	 *
 	 * @return int
 	 * @since 1.1.0

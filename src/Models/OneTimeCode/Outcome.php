@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\Models\OneTimeCode;
 
 /**
- * Enum Outcome
- *
  * Four answers, because each asks the person for something different:
  * try again, ask for a new code, or stop guessing.
  *

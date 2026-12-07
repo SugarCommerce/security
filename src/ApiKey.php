@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security;
 
 /**
- * Class ApiKey
- *
  * A key somebody pastes into another system, the pattern GitHub and Stripe
  * use: a recognisable prefix, 256 random bits, shown once, and only its
  * hash stored. A short visible part is stored beside the hash so a row can

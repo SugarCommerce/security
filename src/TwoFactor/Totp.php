@@ -17,8 +17,6 @@ use SugarCommerce\Security\Base32;
 use SugarCommerce\Security\Models\TwoFactor\Algorithm;
 
 /**
- * Class Totp
- *
  * Time-based one-time passwords, compatible with Google Authenticator,
  * 1Password, Bitwarden, Authy, and anything else implementing RFC 6238.
  *

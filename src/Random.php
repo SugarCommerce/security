@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security;
 
 /**
- * Class Random
- *
  * Opaque secrets -- session identifiers, nonces, one-time references, a
  * cart's cookie -- and short identifiers for naming things in a log.
  * {@see ApiKey} for keys that are shown once and stored hashed.

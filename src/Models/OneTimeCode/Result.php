@@ -13,13 +13,15 @@ declare( strict_types=1 );
 namespace SugarCommerce\Security\Models\OneTimeCode;
 
 /**
- * Class Result
+ * The answer to a one-time code typed in.
  *
  * @since 1.0.0
  */
 final readonly class Result {
 
 	/**
+	 * What checking a code came to, with what was kept beside it.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param Outcome              $outcome   How it went.
