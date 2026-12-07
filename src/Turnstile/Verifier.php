@@ -56,7 +56,7 @@ final class Verifier {
 	 *
 	 * @since 1.0.0
 	 */
-	public const string ENDPOINT = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+	public const string ENDPOINT = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Cloudflare's API, asked from the server.
 
 	/**
 	 * The form field Cloudflare's own widget puts its token in.

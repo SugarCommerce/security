@@ -53,21 +53,21 @@ final readonly class Turnstile implements Provider {
 	 *
 	 * @since 1.1.0
 	 */
-	public const string SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+	public const string SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Turnstile works only with Cloudflare's own script, loaded only on a form the owner protects with it.
 
 	/**
 	 * Cloudflare's privacy policy.
 	 *
 	 * @since 1.1.0
 	 */
-	public const string POLICY = 'https://www.cloudflare.com/privacypolicy/';
+	public const string POLICY = 'https://www.cloudflare.com/privacypolicy/'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- A link to Cloudflare's policy, not something loaded.
 
 	/**
 	 * Cloudflare's Turnstile privacy addendum.
 	 *
 	 * @since 1.1.0
 	 */
-	public const string ADDENDUM = 'https://www.cloudflare.com/turnstile-privacy-policy/';
+	public const string ADDENDUM = 'https://www.cloudflare.com/turnstile-privacy-policy/'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- A link to Cloudflare's policy, not something loaded.
 
 	/**
 	 * {@inheritDoc}
@@ -94,7 +94,7 @@ final readonly class Turnstile implements Provider {
 			'short'               => __( 'Turnstile', 'sugarcommerce' ),
 			'company'             => __( 'Cloudflare', 'sugarcommerce' ),
 			'dashboard'           => __( 'your Cloudflare dashboard', 'sugarcommerce' ),
-			'keys_url'            => 'https://dash.cloudflare.com/?to=/:account/turnstile',
+			'keys_url'            => 'https://dash.cloudflare.com/?to=/:account/turnstile', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- A link to the owner's dashboard, not something loaded.
 			'privacy_tutorial'    => sprintf(
 				/* translators: %s: the plugin's name. */
 				__( 'This applies only if you have switched on Cloudflare Turnstile in %s. If you have, visitors’ browsers load a script from Cloudflare on the pages with a protected form, and your site sends Cloudflare each visitor’s IP address with the result of the check. Your policy should say so.', 'sugarcommerce' ),
