@@ -159,13 +159,61 @@ final class SvgTest extends TestCase {
 
 		$this->assertStringStartsWith( '<svg aria-hidden="true" focusable="false" xmlns=', Svg::render( $svg ) );
 
-		$named = Svg::render( $svg, [ 'label' => 'Cart "quoted"', 'size' => 32, 'class' => 'a b' ] );
+		$named = Svg::render(
+			$svg,
+			[
+				'label' => 'Cart "quoted"',
+				'size'  => 32,
+				'class' => 'a b',
+			]
+		);
 
 		$this->assertStringStartsWith( '<svg width="32" height="32" class="a b" role="img" aria-label="Cart &quot;quoted&quot;" focusable="false" xmlns=', $named );
 		$this->assertStringNotContainsString( 'aria-hidden', $named );
 
 		// Only cleaned markup is drawn at all.
 		$this->assertSame( '', Svg::render( '<script>alert(1)</script>' ) );
+	}
+
+	/**
+	 * Hidden and `data-*` attributes go on the outer element, escaped, and
+	 * nothing else a caller names does.
+	 */
+	public function test_render_carries_hidden_and_data_attributes(): void {
+		$svg  = Svg::sanitize( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h1v1z"/></svg>' );
+		$html = Svg::render(
+			$svg,
+			[
+				'hidden'               => true,
+				'data-wp-bind--hidden' => '!state.isPlaying',
+				'data-quoted'          => 'a"b',
+				'onload'               => 'alert(1)',
+				'data-'                => 'no name',
+				'data-x y'             => 'a space',
+				'data-list'            => [ 'not', 'scalar' ],
+			]
+		);
+
+		$this->assertStringStartsWith( '<svg aria-hidden="true" focusable="false" data-wp-bind--hidden="!state.isPlaying" data-quoted="a&quot;b" hidden xmlns=', $html );
+		$this->assertStringNotContainsString( 'onload', $html );
+		$this->assertStringNotContainsString( 'no name', $html );
+		$this->assertStringNotContainsString( 'a space', $html );
+		$this->assertStringNotContainsString( 'data-list', $html );
+		$this->assertStringNotContainsString( ' hidden', Svg::render( $svg, [ 'hidden' => false ] ) );
+	}
+
+	/**
+	 * A set that asks for them keeps the class names on its shapes, cleaned;
+	 * never on the outer element, and not unless asked.
+	 */
+	public function test_shapes_keep_their_classes_only_when_asked(): void {
+		$markup = '<svg xmlns="http://www.w3.org/2000/svg" class="outer" viewBox="0 0 24 24"><g class="group"><path class="fill  is-on&quot;onload=x" d="M0 0h1v1z"/></g></svg>';
+
+		$this->assertStringNotContainsString( 'class', Svg::sanitize( $markup ) );
+
+		$clean = Svg::sanitize( $markup, true );
+
+		$this->assertSame( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><g class="group"><path class="fill is-ononloadx" d="M0 0h1v1z"/></g></svg>', $clean );
 	}
 
 	/**

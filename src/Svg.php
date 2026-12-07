@@ -171,6 +171,12 @@ final class Svg {
 	private const int MAX_BYTES = 65536;
 
 	/**
+	 * A `data-*` attribute render() puts on the outer `<svg>`: the
+	 * Interactivity API's `data-wp-bind--hidden`, `data-wp-class--is-on`.
+	 */
+	private const string DATA_ATTRIBUTE = '/^data-[a-z0-9][a-z0-9_.:-]*$/i';
+
+	/**
 	 * Clean icon markup into a self-contained `<svg>`.
 	 *
 	 * Accepts an `<svg>` or a `<symbol>` (a sprite's entry) and returns an
@@ -180,13 +186,22 @@ final class Svg {
 	 * take the colour of the text around it -- a sprite's bare paths
 	 * otherwise draw black on any background.
 	 *
-	 * @param string $markup Markup as it came from a file or a callback.
+	 * A `class` on a shape inside is dropped, as a page's stylesheet would
+	 * otherwise reach into somebody else's icon. An icon set that is the
+	 * page's own -- one whose stylesheet fills a part of the icon by its
+	 * class, as a wishlist heart fills in when the product is saved -- asks
+	 * for `$classes`, and each shape keeps its class names, cleaned to
+	 * letters, digits, `-` and `_`. The outer element's class is never
+	 * kept: render() gives it the one it is drawn with.
+	 *
+	 * @param string $markup  Markup as it came from a file or a callback.
+	 * @param bool   $classes Whether the shapes inside keep their class names.
 	 *
 	 * @return string The cleaned `<svg>`, or '' when it is not one -- not XML,
 	 *                not an svg, too large, or carrying a DOCTYPE.
 	 * @since 1.5.0
 	 */
-	public static function sanitize( string $markup ): string {
+	public static function sanitize( string $markup, bool $classes = false ): string {
 		$markup = trim( $markup );
 
 		if ( '' === $markup || strlen( $markup ) > self::MAX_BYTES || ! class_exists( DOMDocument::class ) ) {
@@ -234,7 +249,7 @@ final class Svg {
 			$attributes['fill'] = 'currentColor';
 		}
 
-		$inner = self::children( $root );
+		$inner = self::children( $root, $classes );
 
 		if ( '' === $inner ) {
 			return '';
@@ -254,9 +269,14 @@ final class Svg {
 	 * as the word, and an icon announced as "image" first is noise. Given a
 	 * `label`, it is an image with that name instead.
 	 *
+	 * `hidden` (true) draws it hidden, and any `data-*` attribute is put on
+	 * it as given, escaped -- what a script that shows one of a pair of
+	 * icons (play and pause) reads and binds.
+	 *
 	 * @param string               $svg   Markup from sanitize().
 	 * @param array<string, mixed> $attrs `size` (pixels, both sides), `width`,
-	 *                                    `height`, `class`, `label`, `style`.
+	 *                                    `height`, `class`, `label`, `style`,
+	 *                                    `hidden`, `data-*`.
 	 *
 	 * @return string
 	 * @since 1.5.0
@@ -297,7 +317,15 @@ final class Svg {
 		// say it is not a stop.
 		$extra['focusable'] = 'false';
 
-		return '<svg' . self::render_attributes( $extra ) . substr( $svg, 4 );
+		foreach ( $attrs as $name => $value ) {
+			if ( is_string( $name ) && 1 === preg_match( self::DATA_ATTRIBUTE, $name ) && is_scalar( $value ) ) {
+				$extra[ strtolower( $name ) ] = (string) $value;
+			}
+		}
+
+		$hidden = ! empty( $attrs['hidden'] ) ? ' hidden' : '';
+
+		return '<svg' . self::render_attributes( $extra ) . $hidden . substr( $svg, 4 );
 	}
 
 	/**
@@ -305,10 +333,12 @@ final class Svg {
 	 *
 	 * @param DOMElement $element The element.
 	 * @param bool       $root    Whether it is the outer element.
+	 * @param bool       $classes Whether it keeps its class names (never the
+	 *                            outer element's).
 	 *
 	 * @return array<string, string> By the attribute's own spelling.
 	 */
-	private static function attributes( DOMElement $element, bool $root = false ): array {
+	private static function attributes( DOMElement $element, bool $root = false, bool $classes = false ): array {
 		$allowed = $root ? self::ROOT_ATTRIBUTES : self::ATTRIBUTES;
 		$kept    = [];
 
@@ -326,6 +356,16 @@ final class Svg {
 		foreach ( $element->attributes ?? [] as $attribute ) {
 			$name = $attribute->prefix ? $attribute->prefix . ':' . $attribute->localName : $attribute->localName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own names.
 			$key  = strtolower( (string) $name );
+
+			if ( 'class' === $key && $classes && ! $root ) {
+				$names = self::class_names( (string) $attribute->value );
+
+				if ( '' !== $names ) {
+					$kept['class'] = $names;
+				}
+
+				continue;
+			}
 
 			if ( 'xmlns' === $key || ! isset( $allowed[ $key ] ) ) {
 				continue;
@@ -347,11 +387,12 @@ final class Svg {
 	/**
 	 * Every allowed child of an element, rebuilt.
 	 *
-	 * @param DOMNode $node The element.
+	 * @param DOMNode $node    The element.
+	 * @param bool    $classes Whether the shapes keep their class names.
 	 *
 	 * @return string Markup.
 	 */
-	private static function children( DOMNode $node ): string {
+	private static function children( DOMNode $node, bool $classes = false ): string {
 		$markup = '';
 
 		foreach ( $node->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own names.
@@ -368,14 +409,14 @@ final class Svg {
 				continue;
 			}
 
-			$attributes = self::attributes( $child );
+			$attributes = self::attributes( $child, false, $classes );
 
 			// A `use` whose link was refused points at nothing.
 			if ( 'use' === $name && ! isset( $attributes['href'] ) && ! isset( $attributes['xlink:href'] ) ) {
 				continue;
 			}
 
-			$inner = self::children( $child );
+			$inner = self::children( $child, $classes );
 
 			// Self-closed when empty, which is most of an icon: a path is
 			// all attributes. Inline SVG in HTML reads `/>` as closing.
@@ -418,6 +459,22 @@ final class Svg {
 		}
 
 		return $value;
+	}
+
+	/**
+	 * Class names, each cleaned to letters, digits, `-` and `_`.
+	 *
+	 * @param string $value The class attribute.
+	 *
+	 * @return string Space-separated; '' when none is left.
+	 */
+	private static function class_names( string $value ): string {
+		$names = array_map(
+			static fn( string $name ): string => (string) preg_replace( '/[^A-Za-z0-9_-]/', '', $name ),
+			preg_split( '/\s+/', trim( $value ) ) ?: []
+		);
+
+		return implode( ' ', array_unique( array_filter( $names, 'strlen' ) ) );
 	}
 
 	/**
