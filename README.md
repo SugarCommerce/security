@@ -25,7 +25,6 @@ read against one clock a test can stop.
 * Add two-factor sign-in with any authenticator app, with recovery codes
 * Email a six-digit code to confirm an address or as a second factor, kept only as a hash and limited in sends and guesses
 * Stop form bots without a captcha, and count visitors without keeping their addresses
-* Print an SVG somebody else wrote -- an icon, a logo -- with nothing in it that runs
 * Weigh a country in a fraud rule: elevated payment-fraud rates, comprehensive sanctions
 
 ## Installation
@@ -311,24 +310,6 @@ something of the visitor's -- a basket, a session -- with `$guard->stamp( $baske
 `$guard->human( $stamp, $basket_token )`, and one collected once is no use for every request; only a digest
 of the value is signed into the stamp, so a credential never travels in it.
 
-## SVG somebody else wrote
-
-An SVG inlined into a page runs its scripts and event handlers with the page's
-privileges -- in the admin, an administrator's. `Svg` parses it as XML (no
-network, no entities, no DOCTYPE, 64 KB at most) and rebuilds it from an
-allow-list of shapes and presentation attributes: scripts, event handlers,
-`<style>`, `<foreignObject>`, links, images, animation and text are dropped,
-and a `href` or `url()` may only point inside the SVG. sugarcommerce/fields'
-icon sets print every icon through it.
-
-```php
-use SugarCommerce\Security\Svg;
-
-$clean = Svg::sanitize( $markup );                       // '' when it is not an SVG worth drawing
-echo Svg::render( $clean, [ 'size' => 20 ] );            // decorative: aria-hidden
-echo Svg::render( $clean, [ 'label' => 'Cart' ] );       // an image named "Cart"
-```
-
 ## Countries a rule looks at twice
 
 Two point-in-time lists, kept as data in `data/country-risk.php`: territories
@@ -364,7 +345,6 @@ What each part defends against:
 * **A form stamp collected once and replayed** — a FormGuard stamp is signed, namespaced to its form, timed to the millisecond and, when bound, good only for the basket or session it was drawn for, compared in constant time; the bound value itself is never in the stamp.
 * **A replayed or guessed two-factor code** — compared in constant time across the whole window; `verify_after()` refuses a step already used; recovery codes are stored with `password_hash()`.
 * **A guessed or reused emailed code** — kept as an HMAC bound to its slot and subject, guesses counted atomically before the comparison, used up when accepted, sends and wrong guesses per address limited by the hour and the day; a decoy answers exactly as a real code does.
-* **A hostile SVG** — rebuilt from an allow-list after an XML parse that fetches nothing and refuses a DOCTYPE (so no entity expansion or external entity); event handlers, scripts, styles and outside links are dropped, not escaped.
 * **A stolen key table** — API keys are stored as digests, compared in constant time; visitor addresses are kept as keyed hashes.
 
 ## Layout
@@ -373,7 +353,7 @@ What each part defends against:
 the limiter and its stores, `BotCheck/` the bot check and its `Providers/`,
 `Turnstile/` Cloudflare Turnstile under its old names, `TwoFactor/`
 TOTP and recovery codes, `OneTimeCode/` where an emailed code is kept, and at the top the small pieces (`Keys`, `Random`,
-`Code`, `OneTimeCode`, `ApiKey`, `Uuid`, `Hash`, `FormGuard`, `Svg`, `CountryRisk`, whose lists are `data/country-risk.php`). `Models/` holds the data
+`Code`, `OneTimeCode`, `ApiKey`, `Uuid`, `Hash`, `FormGuard`, `CountryRisk`, whose lists are `data/country-risk.php`). `Models/` holds the data
 shapes and nothing that does work, by the same areas: a rate-limit `Decision`, a
 verified `Token` and why one was refused (`Tokens/Reason`), a bot-check
 `Verification` with its `Reason` and `ErrorCode` (and Turnstile's own), the TOTP
