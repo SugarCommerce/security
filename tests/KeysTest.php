@@ -160,24 +160,4 @@ final class KeysTest extends TestCase {
 
 		Keys::derive( 'hash/a' );
 	}
-
-	/**
-	 * An encryption key of the caller's own is hashed to 32 bytes; without
-	 * one it comes from the site, the same way every time.
-	 */
-	public function test_an_encryption_key_is_32_bytes_and_stable(): void {
-		$this->assertSame( hash( 'sha256', 'mine', true ), Keys::encryption( 'mine' ) );
-		$this->assertSame( 32, strlen( Keys::encryption() ) );
-		$this->assertSame( Keys::encryption(), Keys::encryption( null ) );
-		$this->assertSame( Keys::encryption(), Keys::encryption( '' ) );
-		$this->assertNotSame( Keys::encryption(), Keys::encryption( 'mine' ) );
-	}
-
-	/**
-	 * Without the wp-config constants, the key comes from the salts the way
-	 * it always has, so values already stored still decrypt.
-	 */
-	public function test_the_site_encryption_key_is_the_one_values_were_stored_under(): void {
-		$this->assertSame( hash( 'sha256', wp_salt() . wp_salt( 'secure_auth' ), true ), Keys::encryption() );
-	}
 }

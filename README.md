@@ -1,14 +1,13 @@
 # Security
 
-Signed links that expire, secrets kept encrypted, licence and API keys, rate
-limits that hold under a burst, a bot check on forms (Cloudflare Turnstile, Google
-reCAPTCHA or hCaptcha), and two-factor codes — for a WordPress plugin.
+Signed links that expire, licence and API keys, rate limits that hold under a
+burst, a bot check on forms (Cloudflare Turnstile, Google reCAPTCHA or hCaptcha),
+and two-factor codes — for a WordPress plugin.
 
 ## What it does
 
 A shop or a membership plugin needs the same handful of security pieces every
-time: a download link that stops working after an hour, a Stripe key that is
-not sitting in `wp_options` in plain text, a licence key a customer can read
+time: a download link that stops working after an hour, a licence key a customer can read
 down the phone, a sign-in form that refuses the twentieth try in a second, a
 check that a person and not a script sent the form, and a code from an
 authenticator app.
@@ -20,7 +19,6 @@ read against one clock a test can stop.
 ## Features
 
 * Email a link that expires and cannot be edited or used for another purpose — with no database row
-* Keep an API key encrypted in the database, overridable from `wp-config.php` or the environment
 * Issue licence keys, discount codes and API keys, and check one back however it was typed
 * Limit attempts per caller atomically — even twenty requests at once count as twenty
 * Put Cloudflare Turnstile, Google reCAPTCHA or hCaptcha on a form -- the owner's choice -- and tell the owner when it stops working
@@ -62,77 +60,8 @@ takes a secret of your own and rotates it without breaking links already sent;
 `Signer::derived( $secret, 'shop/links/v1' )` gives each purpose its own key from
 one shared secret. A forged token is always `InvalidSignature`, never `Expired`.
 
-## Secrets at rest
-
-```php
-use SugarCommerce\Security\Encryption\Secrets;
-
-$secrets = new Secrets( 'myplugin' );
-
-$secrets->update_option( 'stripe_secret_key', $key ); // ciphertext in wp_options
-$key = $secrets->get_option( 'stripe_secret_key' );   // the key
-```
-
-A constant `MYPLUGIN_STRIPE_SECRET_KEY` in `wp-config.php` wins, then an
-environment variable of that name, then the encrypted option — and while either
-supplies it, saving is refused. `get_setting_description()` and
-`get_option_info()` tell a settings screen which. Transients and user and post
-meta work the same way. AES-256-GCM, so a value altered in the database fails to
-decrypt instead of decrypting to something else.
-
-`Encryption\Cipher` is the cipher on its own, for a column of your own.
-`$new->reencrypt( $stored, $old )` moves a value to a new key and is safe to
-run twice.
-
-Each purpose has its own key: the one a value is written under is derived from
-the site's (or yours) with HKDF-SHA256 and a purpose label — the prefix, or the
-third argument — so a value one plugin encrypted does not open under another
-plugin's `Cipher`, though both start from the same salts:
-
-```php
-$keys  = new Cipher( 'myplugin', null, 'myplugin/api-keys' );
-$hooks = new Cipher( 'myplugin', null, 'myplugin/webhooks' ); // cannot read $keys' values
-```
-
-Values are written as `__PREFIX_ENCRYPTED__v3:`. The `v2:` values written
-before, under the key every purpose shared, still decrypt; `is_legacy_format()`
-says so and saving them again moves them. A key of your own must be at least 32
-bytes (`Cipher::MIN_KEY_BYTES`) — a shorter one throws rather than being
-stretched into a guessable key; pass an old short key to `also_open()` to read
-what it wrote.
-
-This is the family's one copy of encryption: other packages call it rather than
-carry their own (`sugarcommerce/fields` encrypts its `encrypted` fields here).
-Code whose stored values already carry a marker of its own keeps the marker and
-uses the unmarked payload, the same AES-256-GCM nonce, tag and ciphertext that
-follows the marker:
-
-```php
-$cipher = ( new Cipher( 'myplugin', null, 'myplugin/columns' ) )->also_open( $material_of_the_old_key );
-
-$stored = 'mine:' . $cipher->seal( $value );           // under the purpose's key
-$value  = $cipher->open( substr( $stored, 5 ) );        // or a WP_Error
-```
-
-A payload carries no version, so without a named purpose `seal()` stays on the
-shared site key that payloads sealed before purposes are under; name one for new
-code. `open()` with a purpose tries the purpose's key, then the shared one.
-`also_open()` takes the key material an older copy hashed into its key, so its
-values still read; nothing is written under it.
-
-This protects a leaked dump or backup, not a server whose files are taken: the
-key comes from `wp-config.php` (or `WP_ENCRYPTION_KEY`).
-
-Where the key comes from, in order: a key passed to the `Cipher`, then
-`WP_ENCRYPTION_KEY`, then the four `*_KEY` constants of `wp-config.php`. Those
-are used only when they are secret. A site still on the "put your unique phrase
-here" placeholders, with an empty one, or with one value pasted into two keys or
-salts would get a key anyone can work out, so it uses `wp_salt( 'auth' )` and
-`wp_salt( 'secure_auth' )` instead: core swaps such values for a random secret it
-keeps in the database. A site with real keys keeps the key it has always had.
-Values a placeholder site encrypted before still decrypt (under the old, public
-key), and `$cipher->reencrypt( $stored )` or saving them again moves them to the
-new one.
+Secrets kept encrypted at rest (an API key in `wp_options`, say) are
+`sugarcommerce/encryption`'s job.
 
 ## Keys and codes
 
@@ -428,8 +357,7 @@ What each part defends against:
 
 * **A forged or edited link** — HMAC-SHA256 under a key derived per purpose, compared in constant time; a forged token is never reported as `Expired`.
 * **A link used for another purpose** — the namespace is mixed into the key, so a `password-reset` token never verifies as a `magic-link`.
-* **A guessable secret** — a signing secret, a retired one, a derived signer's shared secret or a cipher key of your own under 32 bytes throws; placeholder salts are never used as key material.
-* **A leaked database dump** — AES-256-GCM, so a value altered in the database fails to decrypt instead of decrypting to something else; each purpose has its own key.
+* **A guessable secret** — a signing secret, a retired one, a derived signer's shared secret under 32 bytes throws; placeholder salts are never used as key material.
 * **Secrets in logs and bug reports** — `var_dump()` and `print_r()` show `[redacted]`, and every secret argument is a `#[\SensitiveParameter]`.
 * **A burst of attempts** — one atomic increment per attempt; an IPv6 caller counts as its /64; a caller with nothing to count against counts against their address; a counter that cannot count refuses by default.
 * **A script at a form** — a bot-check token is held to the site's hostnames, its form (where the service names one), one use and, for reCAPTCHA v3, the site's score; a 4xx from the service is a refusal, so a visitor cannot make the check "unavailable" and slip through a policy that fails open.
@@ -441,7 +369,7 @@ What each part defends against:
 
 ## Layout
 
-`Tokens/` signed links, `Encryption/` the cipher and `Secrets`, `RateLimit/`
+`Tokens/` signed links, `RateLimit/`
 the limiter and its stores, `BotCheck/` the bot check and its `Providers/`,
 `Turnstile/` Cloudflare Turnstile under its old names, `TwoFactor/`
 TOTP and recovery codes, `OneTimeCode/` where an emailed code is kept, and at the top the small pieces (`Keys`, `Random`,
@@ -455,7 +383,6 @@ verified `Token` and why one was refused (`Tokens/Reason`), a bot-check
 
 * PHP 8.3 or later
 * WordPress 7.2 or later
-* The OpenSSL extension
 
 ## License
 
