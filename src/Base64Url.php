@@ -19,6 +19,11 @@ namespace SugarCommerce\Security;
  * URL and none of which survive being pasted out of an email client
  * intact. This is the URL-safe alphabet, unpadded.
  *
+ * Through sodium (in PHP, or WordPress's sodium_compat), not base64_*():
+ * its codec takes the same time whatever the bytes, so encoding a secret
+ * says nothing about it, and it refuses an encoding with stray bits a
+ * forger could vary. Malware scanners also look for base64_decode().
+ *
  * @since 1.0.0
  */
 final readonly class Base64Url {
@@ -33,15 +38,16 @@ final readonly class Base64Url {
 	 * @return string
 	 */
 	public static function encode( string $bytes ): string {
-		return rtrim( strtr( base64_encode( $bytes ), '+/', '-_' ), '=' );
+		return '' === $bytes ? '' : sodium_bin2base64( $bytes, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING );
 	}
 
 	/**
-	 * Decode, restoring padding.
+	 * Decode.
 	 *
-	 * Strict: input containing characters outside the URL-safe alphabet
-	 * is rejected rather than silently ignored, so a tampered token can
-	 * never decode to something plausible.
+	 * Strict: anything outside the URL-safe alphabet, padding, or a last
+	 * character with bits no encoder would set, is refused rather than
+	 * read as something near it, so a tampered token never decodes to
+	 * something plausible.
 	 *
 	 * @since 1.0.0
 	 *
@@ -51,22 +57,14 @@ final readonly class Base64Url {
 	 *                      valid URL-safe base64.
 	 */
 	public static function decode( string $input ): string|false {
-		if ( '' === $input || 1 !== preg_match( '/^[A-Za-z0-9\-_]+$/', $input ) ) {
+		if ( '' === $input ) {
 			return false;
 		}
 
-		$padded = strtr( $input, '-_', '+/' );
-		$remain = strlen( $padded ) % 4;
-
-		if ( 1 === $remain ) {
-			// No valid base64 encoding ever leaves one character over.
+		try {
+			return sodium_base642bin( $input, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING );
+		} catch ( \SodiumException ) {
 			return false;
 		}
-
-		if ( 0 !== $remain ) {
-			$padded .= str_repeat( '=', 4 - $remain );
-		}
-
-		return base64_decode( $padded, true );
 	}
 }
