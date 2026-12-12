@@ -62,9 +62,14 @@ final readonly class Base64Url {
 		}
 
 		try {
-			return sodium_base642bin( $input, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING );
+			$bytes = sodium_base642bin( $input, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING );
 		} catch ( \SodiumException ) {
 			return false;
 		}
+
+		// Only what encode() writes for those bytes. PHP's sodium refuses
+		// anything else itself; WordPress's stand-in for it lets a last
+		// character's stray bits through.
+		return hash_equals( self::encode( $bytes ), $input ) ? $bytes : false;
 	}
 }
