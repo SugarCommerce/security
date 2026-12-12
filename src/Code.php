@@ -152,7 +152,7 @@ final readonly class Code {
 	 *
 	 * @return string
 	 */
-	public static function normalize( string $code ): string {
+	public static function normalize( #[\SensitiveParameter] string $code ): string {
 		$clean = strtoupper( (string) preg_replace( '/[\s\-_.]/', '', $code ) );
 
 		return strtr( $clean, self::FOLD );
