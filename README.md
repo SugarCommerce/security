@@ -70,6 +70,7 @@ use SugarCommerce\Security\{ApiKey, Code, Random, Uuid};
 $licence = Code::license( 'ACME' );   // ACME-83FMD-Z7QHQ-G03P2-H061J
 $coupon  = Code::discount( 'SPRING' ); // SPRING-A3K9M2
 Code::matches( 'acme 83fmd-z7qhq-go3p2-ho61j', $licence ); // true: case, spaces, O for 0
+$serial  = Code::from_pattern( 'KEY-XXXX-XXXX', 'ABCDEFGHJKMNPQRSTVWXYZ23456789' ); // KEY-7KQ2-M9XD
 
 [ 'key' => $key, 'prefix' => $prefix, 'hash' => $hash ] = ApiKey::make( 'sk' );
 // Show $key once. Store $prefix and $hash. ApiKey::matches( $submitted, $hash ).
@@ -79,6 +80,11 @@ $cart  = Random::sanitize_hex( $_COOKIE['cart'] ?? '' );  // the token, or ''
 $event = Random::id( 'evt' );                             // evt_9f2c41d0a7b3e655, for a log
 $id    = Uuid::v7();                                      // sorts by time
 ```
+
+`Code::from_pattern( $pattern, $alphabet, $placeholder = 'X' )` fills each
+placeholder (case-sensitive: a lowercase `x` stays) with `random_int()` and keeps
+everything else; the alphabet is used as given, printable ASCII with each
+character once, and a pattern with no placeholder throws.
 
 Slugs are text handling, and live in `sugarcommerce/text` (`Slug`).
 
@@ -102,6 +108,13 @@ persistent cache, `INSERT … ON DUPLICATE KEY UPDATE` on your table otherwise
 (`Table::schema()` writes it), or `Stores\Apcu`. Windows are fixed, so a client
 is told exactly when to come back (`$decision->headers()`); an IPv6 caller
 counts as its /64; counters hold a salted hash, never an address.
+
+No table? A free plugin can count in transients:
+`new Limiter( new Stores\Transients( 'myplugin_rl_' ) )`. With a persistent
+object cache that is the cache's own increment, atomic. Without one it is
+`wp_options`, a read and a write: **not atomic under a burst** — fine for
+contact forms and the like, use `Table` for anything that must hold. Each counter
+expires with its window.
 
 Nothing to count against is the visitor's address, never no limit:
 `for( 'reset_mail', '' )` counts against the address the request came from
@@ -128,6 +141,28 @@ $rules->hit( 'sign_in', $ip );   // counts
 $rules->allows( 'reset_mail', $email ); // looks
 $rules->hit( 'sign_in', $ip, fail_open: true ); // let through if the store is down
 ```
+
+## Signed links without the bot check
+
+A plugin that only signs links need not ship the code that calls Cloudflare,
+Google and hCaptcha. `Tokens\Signer` needs none of it, so leave it out when
+Strauss copies the package:
+
+```json
+"exclude_from_copy": {
+    "file_patterns": [
+        "^sugarcommerce/security/src/BotCheck/",
+        "^sugarcommerce/security/src/Turnstile/",
+        "^sugarcommerce/security/src/Traits/BotCheck/",
+        "^sugarcommerce/security/src/Models/BotCheck/",
+        "^sugarcommerce/security/src/Models/Turnstile/",
+        "^sugarcommerce/security/assets/"
+    ]
+}
+```
+
+What is left makes no outside requests, and everything in it still loads
+(`tests/Tokens/WithoutBotCheckTest.php` checks both).
 
 ## Bot check: Turnstile, reCAPTCHA or hCaptcha
 

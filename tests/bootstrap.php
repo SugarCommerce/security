@@ -9,7 +9,8 @@
  *  - $GLOBALS['ts_hooks']      callbacks added with add_filter/add_action, run by apply_filters/do_action;
  *  - $GLOBALS['ts_fired']      every do_action, with its arguments;
  *  - $GLOBALS['ts_options']    the options table;
- *  - $GLOBALS['ts_transients'] transients, and $GLOBALS['ts_meta'] user and post meta;
+ *  - $GLOBALS['ts_transients'] transients (their expiry in $GLOBALS['ts_transient_ttl'];
+ *    $GLOBALS['ts_transients_broken'] makes set_transient() refuse), and $GLOBALS['ts_meta'] user and post meta;
  *  - $GLOBALS['ts_responses']  what wp_remote_post answers, in order (an array, or a WP_Error);
  *  - $GLOBALS['ts_requests']   what was posted, and where;
  *  - $GLOBALS['ts_logged_in']  whether somebody is signed in;
@@ -83,6 +84,8 @@ function ts_reset(): void {
 	$GLOBALS['ts_fired']      = array();
 	$GLOBALS['ts_options']    = array();
 	$GLOBALS['ts_transients'] = array();
+	$GLOBALS['ts_transient_ttl'] = array();
+	$GLOBALS['ts_transients_broken'] = false;
 	$GLOBALS['ts_meta']       = array();
 	$GLOBALS['ts_responses']  = array();
 	$GLOBALS['ts_requests']   = array();
@@ -210,7 +213,12 @@ function delete_option( $name ) {
 }
 
 function set_transient( $name, $value, $expiration = 0 ) {
-	$GLOBALS['ts_transients'][ $name ] = $value;
+	if ( ! empty( $GLOBALS['ts_transients_broken'] ) ) {
+		return false;
+	}
+
+	$GLOBALS['ts_transients'][ $name ]    = $value;
+	$GLOBALS['ts_transient_ttl'][ $name ] = $expiration;
 
 	return true;
 }

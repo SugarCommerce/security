@@ -83,6 +83,71 @@ final readonly class Code {
 	}
 
 	/**
+	 * Fill a pattern: each placeholder becomes a random character.
+	 *
+	 * Every other character of the pattern is kept as written, so
+	 * `KEY-XXXX-XXXX` keeps its prefix and hyphens. Matching is
+	 * case-sensitive: with the default `X`, a lowercase `x` is kept as an
+	 * `x`. The alphabet is used as given -- nothing is upper- or
+	 * lowercased -- and each character is drawn with `random_int()`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $pattern     The shape, e.g. `XXXX-XXXX-XXXX`.
+	 * @param string $alphabet    What a placeholder is drawn from: printable
+	 *                            ASCII, no spaces, each character once.
+	 * @param string $placeholder The one character to replace.
+	 *
+	 * @return string e.g. `7KQ2-M9XD-3PRA`.
+	 *
+	 * @throws \InvalidArgumentException When the alphabet is empty, repeats
+	 *                                   a character or is not printable
+	 *                                   ASCII; when the placeholder is not
+	 *                                   one such character; or when the
+	 *                                   pattern has no placeholder.
+	 * @throws \Random\RandomException   When the CSPRNG is unavailable.
+	 */
+	public static function from_pattern( string $pattern, string $alphabet, string $placeholder = 'X' ): string {
+		if ( 1 !== strlen( $placeholder ) || ! self::printable( $placeholder ) ) {
+			throw new \InvalidArgumentException( 'A code pattern\'s placeholder is one printable ASCII character, such as X.' );
+		}
+
+		if ( '' === $alphabet || ! self::printable( $alphabet ) ) {
+			throw new \InvalidArgumentException( 'A code needs an alphabet of printable ASCII characters, without spaces.' );
+		}
+
+		if ( count( count_chars( $alphabet, 1 ) ) !== strlen( $alphabet ) ) {
+			throw new \InvalidArgumentException( 'A code\'s alphabet lists each character once; a repeated one would come up more often than the rest.' );
+		}
+
+		if ( ! str_contains( $pattern, $placeholder ) ) {
+			throw new \InvalidArgumentException( sprintf( 'A code pattern needs at least one %s to fill.', $placeholder ) );
+		}
+
+		$max  = strlen( $alphabet ) - 1;
+		$code = '';
+
+		for ( $i = 0, $length = strlen( $pattern ); $i < $length; $i++ ) {
+			$code .= $placeholder === $pattern[ $i ] ? $alphabet[ random_int( 0, $max ) ] : $pattern[ $i ];
+		}
+
+		return $code;
+	}
+
+	/**
+	 * Whether every character is printable ASCII other than a space.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $characters What to look at.
+	 *
+	 * @return bool
+	 */
+	private static function printable( string $characters ): bool {
+		return 1 === preg_match( '/^[\x21-\x7E]+$/D', $characters );
+	}
+
+	/**
 	 * A licence key.
 	 *
 	 * Four groups of five is 100 bits of entropy — far past guessable,
