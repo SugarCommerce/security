@@ -121,7 +121,9 @@ final readonly class Code {
 		}
 
 		if ( ! str_contains( $pattern, $placeholder ) ) {
-			throw new \InvalidArgumentException( sprintf( 'A code pattern needs at least one %s to fill.', $placeholder ) );
+			// esc_html(): the placeholder is the caller's, and a message can end up
+			// on a page. Any printable character is allowed, < and & included.
+			throw new \InvalidArgumentException( esc_html( sprintf( 'A code pattern needs at least one %s to fill.', $placeholder ) ) );
 		}
 
 		$max  = strlen( $alphabet ) - 1;

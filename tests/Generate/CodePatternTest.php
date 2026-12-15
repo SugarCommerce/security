@@ -91,4 +91,11 @@ final class CodePatternTest extends TestCase {
 
 		Code::from_pattern( $pattern, $alphabet, $placeholder );
 	}
+
+	public function test_the_refusal_names_the_placeholder_escaped(): void {
+		$this->expectException( InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'A code pattern needs at least one &lt; to fill.' );
+
+		Code::from_pattern( 'ABCD', self::UPPER, '<' );
+	}
 }
