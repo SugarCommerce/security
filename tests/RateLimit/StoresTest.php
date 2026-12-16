@@ -82,6 +82,21 @@ final class StoresTest extends TestCase {
 		$this->assertSame( $expires, $this->db->rows[ self::TABLE ][ $bucket ]['date_expires'] );
 	}
 
+	public function test_an_attempt_the_database_would_not_write_is_not_counted(): void {
+		$limiter = ( new Limiter( $this->table(), 's', self::NOW ) )->on_failure( static fn() => null );
+
+		$this->assertTrue( $limiter->hit( 'login:b', 5, 600 )->allowed );
+
+		// The row is there to read and nothing can be added to it: every
+		// guess would look like the first.
+		$this->db->read_only = true;
+
+		$this->assertSame( 0, $this->table()->increment( array_key_first( $this->db->rows[ self::TABLE ] ), 600 ) );
+		$this->assertTrue( $limiter->hit( 'login:b', 5, 600 )->denied() );
+		$this->assertTrue( $limiter->hit( 'login:b', 5, 600 )->failed );
+		$this->assertTrue( $limiter->hit( 'login:b', 5, 600, true )->allowed, 'A call can let it through.' );
+	}
+
 	public function test_table_not_ready_counts_nothing_and_asks_nothing(): void {
 		$store = $this->table( static fn(): bool => false );
 

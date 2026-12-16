@@ -103,7 +103,7 @@ final class Table implements Store {
 		$expires = gmdate( 'Y-m-d H:i:s', $now + max( 1, $ttl ) );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The one statement that makes the count atomic, which no query class offers.
-		$wpdb->query(
+		$written = $wpdb->query(
 			$wpdb->prepare(
 				'INSERT INTO %i ( bucket, hits, date_expires, date_created, date_modified )
 				VALUES ( %s, 1, %s, %s, %s )
@@ -115,6 +115,12 @@ final class Table implements Store {
 				$created
 			)
 		);
+
+		// Not written, not counted: the row from an earlier attempt would
+		// still read back, and every attempt would look like that one.
+		if ( false === $written ) {
+			return 0;
+		}
 
 		// Read after the write, so what comes back is at least this
 		// request's own count. Another arriving in between makes it one

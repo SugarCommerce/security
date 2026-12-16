@@ -33,6 +33,13 @@ final class FakeWpdb {
 	public array $log = array();
 
 	/**
+	 * Whether writes are refused, as by a database gone read-only.
+	 *
+	 * @var bool
+	 */
+	public bool $read_only = false;
+
+	/**
 	 * The table prefix.
 	 *
 	 * @var string
@@ -73,6 +80,10 @@ final class FakeWpdb {
 	public function query( string $sql ) {
 		$this->log[] = $sql;
 		$flat        = (string) preg_replace( '/\s+/', ' ', trim( $sql ) );
+
+		if ( $this->read_only ) {
+			return false;
+		}
 
 		if ( preg_match( "/^INSERT INTO `([^`]+)` \( bucket, hits, date_expires, date_created, date_modified \) VALUES \( '([^']*)', 1, '([^']*)', '([^']*)', '([^']*)' \) ON DUPLICATE KEY UPDATE hits = hits \+ 1, date_modified = VALUES\( date_modified \)$/", $flat, $m ) ) {
 			[ , $table, $bucket, $expires, $created, $modified ] = $m;
