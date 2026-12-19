@@ -1,7 +1,7 @@
 {
   "name": "sugarcommerce/security",
   "description": "Signed links, rate limits and two-factor codes for WordPress plugins.",
-  "homepage": "https://github.com/sugarcommerce/security",
+  "homepage": "https://github.com/SugarCommerce/security",
   "type": "library",
   "license": "GPL-2.0-or-later",
   "authors": [
@@ -88,7 +88,7 @@
     "format:check": "phpcs --standard=phpcs-format.xml.dist"
   },
   "support": {
-    "issues": "https://github.com/sugarcommerce/security/issues",
-    "source": "https://github.com/sugarcommerce/security"
+    "issues": "https://github.com/SugarCommerce/security/issues",
+    "source": "https://github.com/SugarCommerce/security"
   }
 }
