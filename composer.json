@@ -1,6 +1,6 @@
 {
   "name": "sugarcommerce/security",
-  "description": "Security for a WordPress plugin: signed links that expire, licence keys and API keys, rate limits that hold under a burst, a bot check on forms (Cloudflare Turnstile, Google reCAPTCHA or hCaptcha), and two-factor codes.",
+  "description": "Signed links, rate limits and two-factor codes for WordPress plugins.",
   "homepage": "https://github.com/sugarcommerce/security",
   "type": "library",
   "license": "GPL-2.0-or-later",
